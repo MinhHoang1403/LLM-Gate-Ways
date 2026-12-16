@@ -25,7 +25,10 @@ max_message_chars = 4000
 blocked_keywords = ["hack", "ma túy", "vũ khí", "lừa đảo", "bom"]
 
 # Danh sách model cho phép. Khối api đọc danh sách này qua GET /models để hiện ô chọn trên giao diện.
-# CHƯA XÁC NHẬN: mã model và mức suy luận từng model; kiểm tra bằng GET /v1beta/models và gọi thử (bước 0).
+# Mã model đã xác nhận bằng GET /v1beta/models (16/12/2026). Mức suy luận đã gọi thử từng mức (16/12/2026):
+# - 3.5 Flash-Lite: minimal, low, medium, high chạy; xhigh bị từ chối (400).
+# - 3.8 Flash: minimal, xhigh bị từ chối (400); low, medium, high không bị từ chối (lúc thử Google báo quá tải 503).
+# - 3.1 Pro Preview: chưa thử được, gói miễn phí có hạn mức 0 cho model này (429).
 [[models]]
 id = "gemini-3.5-flash-lite"
 label = "Flash-Lite · nhanh, rẻ"
