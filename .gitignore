@@ -1,14 +1,17 @@
 # Khóa bí mật: không bao giờ commit
 .env
-gateway/.env
 
-# Kết quả build của Rust
-gateway/target/
+# Rust
+core/target/
 
 # Python
 __pycache__/
 *.pyc
 .venv/
+
+# Node / React
+node_modules/
+web/dist/
 
 # Kết quả chạy bộ câu hỏi thử (sinh lại được)
 eval/results.csv

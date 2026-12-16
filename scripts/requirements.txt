@@ -1,4 +1,0 @@
-# Thư viện Python cho script quản lý tài liệu và chạy bộ câu hỏi thử
-google-genai
-python-dotenv
-requests

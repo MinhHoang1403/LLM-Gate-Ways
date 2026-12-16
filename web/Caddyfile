@@ -1,0 +1,22 @@
+# Caddy phục vụ trang chat React đã build và chuyển /api/* sang khối api.
+# Nguồn: https://caddyserver.com/docs/caddyfile/directives/handle
+# Dùng `handle` để tách hai nhánh: nếu không, `try_files` (chạy trước `reverse_proxy`
+# theo thứ tự mặc định của Caddy) sẽ đổi /api/* thành /index.html.
+# Khi có tên miền thật, thay ":80" bằng tên miền để Caddy tự cấp HTTPS.
+
+:80 {
+	# Mọi yêu cầu /api/* chuyển sang FastAPI trong mạng nội bộ Docker.
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# Đẩy ngay từng đoạn SSE về trình duyệt, không gom lại
+			flush_interval -1
+		}
+	}
+
+	# Còn lại là file tĩnh của React; đường dẫn không tồn tại trả về index.html (ứng dụng 1 trang).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

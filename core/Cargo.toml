@@ -1,0 +1,9 @@
+# Lõi gọi LLM: nhận yêu cầu từ khối api, gọi Gemini, trả câu trả lời dạng SSE.
+[package]
+name = "llm-core"
+edition = "2024"
+publish = false
+
+# Thư viện được thêm bằng `cargo add` khi bắt đầu viết code (docs/ke-hoach-llm-gateway.md mục 7.1),
+# để luôn lấy bản mới nhất thay vì ghi tay số phiên bản.
+[dependencies]

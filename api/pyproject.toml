@@ -1,0 +1,8 @@
+# Khối api (FastAPI): hội thoại, tin nhắn, tài liệu, cấu hình; chuyển tin nhắn sang lõi Rust.
+# Thư viện được thêm bằng `uv add` khi bắt đầu viết code (docs/ke-hoach-llm-gateway.md mục 8.2),
+# uv tự ghi phiên bản đã khóa vào uv.lock.
+[project]
+name = "llm-api"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []

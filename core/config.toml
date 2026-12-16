@@ -1,0 +1,42 @@
+# Cấu hình lõi Rust. Mọi thứ hay phải chỉnh nằm ở đây, không viết cứng trong code.
+# Khóa bí mật (GEMINI_API_KEY, FILE_SEARCH_STORE) đọc từ biến môi trường, do Docker Compose truyền vào từ .env.
+
+[server]
+port = 8080
+# Thời gian tối đa chờ Gemini trả lời (giây)
+gemini_timeout_secs = 90
+
+[assistant]
+# Tên thay vào {assistant_name} trong các file prompts/
+name = "Trợ lý Demo"
+
+[prompts]
+# Hướng dẫn hệ thống cho từng chế độ, đường dẫn tính từ thư mục core/
+docs = "prompts/docs.md"
+web = "prompts/web.md"
+chat = "prompts/chat.md"
+
+[answer]
+web_fallback = true            # chế độ docs: tài liệu không có thì tìm web (bật sẵn)
+default_model = "gemini-3.5-flash-lite"
+default_thinking_level = "low"
+max_output_tokens = 2048
+max_message_chars = 4000
+blocked_keywords = ["hack", "ma túy", "vũ khí", "lừa đảo", "bom"]
+
+# Danh sách model cho phép. Khối api đọc danh sách này qua GET /models để hiện ô chọn trên giao diện.
+# CHƯA XÁC NHẬN: mã model và mức suy luận từng model; kiểm tra bằng GET /v1beta/models và gọi thử (bước 0).
+[[models]]
+id = "gemini-3.5-flash-lite"
+label = "Flash-Lite · nhanh, rẻ"
+thinking_levels = ["minimal", "low", "medium", "high"]
+
+[[models]]
+id = "gemini-3.8-flash"
+label = "Flash · cân bằng"
+thinking_levels = ["low", "medium", "high"]
+
+[[models]]
+id = "gemini-3.1-pro-preview"
+label = "Pro · suy luận sâu"
+thinking_levels = ["low", "high"]
