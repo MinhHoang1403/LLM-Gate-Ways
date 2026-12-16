@@ -6,6 +6,10 @@ port = 8080
 # Thời gian tối đa chờ Gemini trả lời (giây)
 gemini_timeout_secs = 90
 
+[gemini]
+# Địa chỉ Interactions API (https://aistudio.google.com/api-reference/interactions-api/create-interaction)
+interactions_url = "https://generativelanguage.googleapis.com/v1beta/interactions"
+
 [assistant]
 # Tên thay vào {assistant_name} trong các file prompts/
 name = "Trợ lý Demo"
@@ -23,6 +27,18 @@ default_thinking_level = "low"
 max_output_tokens = 2048
 max_message_chars = 4000
 blocked_keywords = ["hack", "ma túy", "vũ khí", "lừa đảo", "bom"]
+
+# Câu chữ hiển thị cho người dùng
+[messages]
+status_docs = "Đang tìm trong tài liệu..."
+status_web = "Đang tìm trên web..."
+not_found = "Tài liệu chưa có thông tin này. Bạn có thể bật Tìm web hoặc hỏi cách khác."
+blocked = "Xin lỗi, mình không thể hỗ trợ yêu cầu này."
+rate_limited = "Gemini báo hết hạn mức (429): đã dùng hết lượt, hoặc gói miễn phí không có hạn mức cho model hay tính năng này (ví dụ Tìm web, model Pro). Thử lại sau, đổi model, hoặc gắn thanh toán cho API key."
+timeout = "Hết thời gian chờ Gemini, thử mức suy luận thấp hơn."
+upstream = "Không kết nối được Gemini hoặc Gemini đang quá tải, thử lại sau."
+bad_request = "Gemini từ chối yêu cầu (400). Xem log của core để biết chi tiết."
+no_store = "Chưa cấu hình FILE_SEARCH_STORE trong .env nên chưa dùng được chế độ Tài liệu."
 
 # Danh sách model cho phép. Khối api đọc danh sách này qua GET /models để hiện ô chọn trên giao diện.
 # Mã model đã xác nhận bằng GET /v1beta/models (16/12/2026). Mức suy luận đã gọi thử từng mức (16/12/2026):
