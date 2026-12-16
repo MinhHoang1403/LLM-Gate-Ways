@@ -72,6 +72,15 @@ Nơi để những thứ hay phải chỉnh (không viết cứng trong code):
 - Model, mức suy luận, bật/tắt tìm web, từ khóa cấm, tên trợ lý: `core/config.toml`
 - Khóa bí mật (Gemini API key, mật khẩu Postgres), tên store, số lượt lịch sử: `.env` (mẫu `.env.example`)
 
+## Làm giao diện (khối web)
+
+Mọi việc giao diện (thiết kế, dựng, chỉnh, rà soát) **bắt buộc dùng 2 skill**:
+
+1. `ui-ux-pro-max`: chọn phong cách, bảng màu, font, quy tắc UX, hướng dẫn cho React + Tailwind + shadcn/ui **trước khi** viết giao diện.
+2. `impeccable`: dựng và đánh bóng giao diện, rồi rà soát (bố cục, chữ, màu, trạng thái rỗng/lỗi/đang tải, trợ năng, hiển thị trên điện thoại) **sau khi** viết.
+
+Kết quả chọn (màu, font, khoảng cách) ghi vào `web/DESIGN.md` để các lần sau dùng lại, không chọn lại từ đầu.
+
 ## Lệnh
 
 ```powershell
