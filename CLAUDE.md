@@ -136,6 +136,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 - [x] Google Search ở gói miễn phí: **không chạy**, trả 429 "exceeded your current quota" trên cả Flash-Lite và 3.8 Flash. Cần gắn thanh toán. Giữ bật (rules 3.2), báo lỗi rõ cho người dùng
 - [x] Trích dẫn file khi stream: **có**, ở sự kiện `step.delta` loại `text_annotation_delta` sau toàn bộ chữ (`docs-stream.txt`)
 - [x] google-genai 3.10: `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`; `upload_to_file_search_store(file, file_search_store_name, config={display_name, mime_type, custom_metadata})` giữ được tên file (`import_file` thì mất tên)
+- [x] Nhiều kho (gọi thật 16/12/2026, store thử đã xóa): `file_search_store_names` nhận nhiều store, Gemini trích đúng file ở đúng store (5/5). `metadata_filter` dạng `topic="giao-hang"` (có hay không dấu cách đều được) lọc đúng, lọc sai chủ đề thì trả `[[KHONG_CO]]`; dùng được cùng nhiều store. `response_format` (JSON schema) chạy với Interactions API
 - [x] assistant-ui 0.15.40: nạp tin nhắn cũ bằng `useLocalRuntime(adapter, { initialMessages })`; metadata riêng (nguồn, token) gắn ở `metadata.custom`, đọc bằng `useAuiState((s) => s.message.metadata.custom)`
 
 ## Nhật ký
@@ -180,3 +181,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - api: cột mới `messages.error` (migration `e7adc76531a7`) lưu câu báo lỗi, mở lại hội thoại vẫn thấy đúng nguyên nhân (thay câu chung chung).
   - web: nút sửa nhanh "Tắt Tìm web và thử lại", "Dùng model mặc định và thử lại" (chỉ hiện ngay lúc lỗi, không hiện khi mở lại).
   - Còn lại: 3.8 Flash lúc quá tải nặng có thể chờ hết 90 giây rồi báo hết thời gian chờ (câu báo nay nói rõ do quá tải hoặc mức suy luận).
+- **16/12/2026** · Thử chọn kho tài liệu (chưa đưa vào code): tạo store thử "nội bộ nhân viên" (2 tài liệu giả lập, đã xóa sau khi thử), 20 câu hỏi. Router (Flash-Lite, suy luận minimal, `response_format` JSON) chọn đúng kho 19/20, thêm ~3,2 giây và ~265 token mỗi câu. Trích đúng file: router rồi tìm 18/20, luôn tìm cả hai kho 19/20. Với 2 kho, router không chính xác hơn mà chậm hơn và tốn gấp đôi lượt gọi; router chọn sai kho thì báo không có (câu "Hoàn tiền tối đa bao nhiêu?"), cần bước dự phòng tìm tất cả kho.
