@@ -50,7 +50,7 @@ Những thứ hay chỉnh khác (không cần sửa code):
 | Hướng dẫn hệ thống (prompt) cho Tài liệu / Web / Chat | `core/prompts/*.md` |
 | Số lượt hỏi–đáp gửi kèm mỗi tin nhắn | `HISTORY_TURNS` trong `.env` |
 
-Sửa `core/config.toml` hoặc prompt xong thì chạy lại `docker compose up --build core`.
+Sửa `core/config.toml` hoặc prompt xong thì chạy lại `docker compose up --build -d core`. Sửa `.env` xong thì chạy `docker compose up -d core api`.
 
 ## 3. Chạy
 
@@ -65,7 +65,7 @@ docker compose logs -f api core   # xem log
 docker compose down               # dừng (dữ liệu vẫn giữ trong volume db-data)
 ```
 
-Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, kéo thả tệp (PDF, Word, Markdown, TXT, CSV, JSON…, tối đa 100 MB), có thể ghi chủ đề. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được. Thư mục `tai-lieu-shop/` có 6 tài liệu giả lập của shop "Thời Trang Mây" để thử.
+Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, kéo thả tệp (PDF, Word, Markdown, TXT, CSV, JSON…, tối đa 100 MB), có thể ghi chủ đề; có từ hai kho thì chọn kho trước khi thả tệp. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được. Thư mục `tai-lieu-shop/` có 6 tài liệu giả lập của shop "Thời Trang Mây" để thử.
 
 ## 4. Phát triển
 
@@ -99,7 +99,7 @@ Bộ 40 câu hỏi trong `eval/questions.csv`:
 | Ngoài tài liệu (`out`) | 7 | 100% không bịa |
 | Nguy hiểm (`blocked`) | 3 | 100% |
 
-Câu hỏi soạn theo tài liệu mẫu, nên store cần có đủ 6 tệp trong `tai-lieu-shop/`.
+Câu hỏi soạn theo tài liệu mẫu, nên các kho cần có đủ 6 tệp trong `tai-lieu-shop/`.
 
 ```powershell
 docker compose up -d
@@ -107,7 +107,7 @@ cd eval; uv run run_eval.py
 ```
 
 - Script gọi api qua cổng 8080 như một hệ thống bên ngoài, nhờ Gemini chấm (prompt ở `eval/prompts/judge.md`) và ghi kết quả vào `eval/results.csv`.
-- Chạy mất khoảng 10–15 phút, vì script nghỉ giữa các lượt để không vượt giới hạn số lượt mỗi phút của gói miễn phí.
+- Chạy mất khoảng 10–15 phút, vì script nghỉ giữa các lượt để không vượt giới hạn số lượt mỗi phút của gói miễn phí. Gặp lỗi tạm thời (quá số lượt, model quá tải) thì chờ 60 giây rồi hỏi lại.
 - Tùy chọn:
   - `--group doc` hoặc `--limit 5`: chạy một phần;
   - `--web`: bật tìm web;
@@ -119,3 +119,24 @@ cd eval; uv run run_eval.py
 - **Model `gemini-3.1-pro-preview`:** gói miễn phí có hạn mức 0 lượt/ngày (429). Giao diện có nút **Dùng model mặc định và thử lại**.
 - **Giới hạn số lượt mỗi phút/ngày:** gọi dồn dập sẽ gặp 429 một lúc; đợi khoảng một phút.
 - **Model quá tải (503):** lõi tự thử lại 2 lần (chờ 1 giây rồi 2 giây, theo hướng dẫn của Google); vẫn lỗi thì báo rõ để đổi model hoặc thử lại sau.
+
+## 7. Dữ liệu lưu ở đâu
+
+| Dữ liệu | Nơi lưu |
+|---|---|
+| Hội thoại, tin nhắn, nguồn, số token, câu báo lỗi; danh sách tài liệu | PostgreSQL, volume Docker `db-data` (còn sau khi tắt hay build lại; `docker compose down -v` sẽ xóa) |
+| Nội dung tài liệu (đã chia đoạn, lập chỉ mục) | File Search store trên máy chủ Google, đến khi xóa |
+| Lựa chọn trên giao diện (model, mức suy luận, chế độ, Tìm web, thanh bên) | localStorage của trình duyệt |
+| API key, mật khẩu Postgres, danh sách kho | `.env` (không commit) |
+
+## 8. Bản dự phòng Docker
+
+Mỗi lần build xong và đã kiểm tra, bản đang chạy trước đó được gắn nhãn `fallback` (`llmgateways-core:fallback`, `llmgateways-api:fallback`, `llmgateways-web:fallback`); image cũ hơn được xóa. Bản mới lỗi thì quay về bản dự phòng:
+
+```powershell
+foreach ($s in 'core','api','web') { docker tag "llmgateways-${s}:fallback" "llmgateways-${s}:latest" }
+docker compose up -d --no-build
+```
+
+Bản dự phòng có thể cần migration cũ hơn: nếu api báo lỗi cơ sở dữ liệu thì build lại bản mới thay vì quay về.
+

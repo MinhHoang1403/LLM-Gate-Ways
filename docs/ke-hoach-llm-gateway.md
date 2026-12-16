@@ -153,7 +153,7 @@ Core gửi câu hỏi + tên store → Google tìm đoạn liên quan → model 
 |---|---|
 | Trang chat giống ChatGPT: thanh hội thoại, stream, Markdown, code, dừng, tạo lại, sao chép; giao diện sáng nền trắng | Đính kèm ảnh, file vào tin nhắn |
 | Chọn model + mức suy luận; chế độ Tài liệu / Chat tự do; công tắc Tìm web | Tự chọn model theo câu hỏi |
-| Trang Tài liệu: tải lên, danh sách, xóa | Nhiều store, nhiều doanh nghiệp |
+| Trang Tài liệu: tải lên, danh sách, xóa; nhiều kho (`FILE_SEARCH_STORES`), chế độ Tài liệu tìm trong tất cả | Router chọn kho, nhiều doanh nghiệp |
 | Không đăng nhập; chỉ mở trên máy mình (`127.0.0.1`) | Đăng nhập, tài khoản người dùng, phân quyền, khóa API cho hệ thống khác |
 | Hội thoại lưu Postgres, dùng chung một danh sách | Hội thoại riêng theo người dùng |
 | Lõi Rust với trait provider, cài Gemini | Provider OpenAI, Anthropic |
@@ -328,7 +328,7 @@ core/
 | `sources` | `{"source": "docs\|web\|chat\|none\|clarify\|blocked", "files": [{"name","page"}], "links": [{"url","title"}], "search_suggestions": "<html>"\|null}` | Một lần, sau `text` |
 | `usage` | `{"input", "output", "thought", "model", "thinking_level"}` | Một lần |
 | `done` | `{"latency_ms": 2710}` | Kết thúc thành công |
-| `error` | `{"code": "rate_limited\|timeout\|upstream\|invalid", "message": "..."}` | Lỗi giữa chừng |
+| `error` | `{"code": "rate_limited\|web_search_quota\|model_quota\|overloaded\|timeout\|upstream\|invalid", "message": "..."}` | Lỗi giữa chừng |
 
 ### 7.4. Luồng trả lời
 
@@ -356,10 +356,15 @@ flowchart TD
 
 | Lỗi | `code` | Thông báo |
 |---|---|---|
-| 429 | `rate_limited` | "Hệ thống đang quá tải, thử lại sau ít phút." |
+| 429 có chữ `limit: 0` | `model_quota` | Model không có lượt nào ở gói hiện tại (ví dụ 3.1 Pro Preview gói miễn phí) |
+| 429 khi lời gọi có `google_search` | `web_search_quota` | Tìm web không có hạn mức ở gói hiện tại, dù model còn lượt |
+| 429 khác | `rate_limited` | Quá số lượt mỗi phút/ngày |
+| 503 | `overloaded` | Model quá tải; lõi tự thử lại `retry_attempts` lần (chờ 1 s, 2 s…) trước khi báo |
 | 400 | `upstream` | "Yêu cầu không hợp lệ." (log nguyên văn body để sửa tên trường) |
-| 5xx, mạng | `upstream` | "Không kết nối được Gemini." |
-| Quá `gemini_timeout_secs` | `timeout` | "Hết thời gian chờ, thử mức suy luận thấp hơn." |
+| 5xx khác, mạng | `upstream` | "Không kết nối được Gemini." |
+| Quá `gemini_timeout_secs` | `timeout` | Model không phản hồi kịp |
+
+Câu thông báo đầy đủ ở `core/config.toml` mục `[messages]` (`{model}` thay bằng mã model). Log lỗi ghi kèm model và công cụ đã dùng.
 
 Khi khối api đóng kết nối (người dùng bấm Dừng), axum hủy luồng, reqwest ngừng đọc từ Gemini.
 
@@ -374,7 +379,7 @@ pub struct ChatRequest {
     pub system_instruction: String,
     pub history: Vec<Turn>,
     pub message: String,
-    pub tool: Tool,                    // None | FileSearch { store } | GoogleSearch
+    pub tool: Tool,                    // None | FileSearch { stores } | GoogleSearch
     pub max_output_tokens: u32,
 }
 
@@ -462,12 +467,13 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 | `DELETE /api/conversations/{id}` | Xóa (kèm tin nhắn) |
 | `GET /api/conversations/{id}/messages` | Tin nhắn |
 | `POST /api/conversations/{id}/messages` | Gửi tin nhắn → **SSE** |
-| `GET /api/documents` | Danh sách tài liệu |
-| `POST /api/documents` | Tải lên (multipart: `file`, `topic` tùy chọn) |
-| `DELETE /api/documents/{id}` | Xóa khỏi store và bảng |
+| `GET /api/documents` | Danh sách tài liệu (mọi kho) |
+| `GET /api/documents/stores` | Danh sách kho trong `FILE_SEARCH_STORES` (tên, tên hiển thị lấy từ Google) |
+| `POST /api/documents` | Tải lên (multipart: `file`, `topic` tùy chọn, `store` tùy chọn; trống thì kho đầu tiên, kho lạ trả 400) |
+| `DELETE /api/documents/{id}` | Xóa khỏi kho và bảng |
 | `GET /api/health` | api, db, core còn sống |
 
-**Gửi tin nhắn** (`POST /api/conversations/{id}/messages`, body `{"message", "mode", "model", "thinking_level", "web_search"}`):
+**Gửi tin nhắn** (`POST /api/conversations/{id}/messages`, body `{"message", "mode", "model", "thinking_level", "web_search", "regenerate"}`; `regenerate` là nút Tạo lại: trả lời lại câu hỏi cuối, không lưu câu hỏi trùng):
 
 1. Lưu tin nhắn người dùng.
 2. Lấy `HISTORY_TURNS` lượt gần nhất có `status = done` (chỉ phần chữ).
@@ -476,24 +482,24 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 5. Hết luồng: lưu câu trả lời, nguồn, token, độ trễ, `status`:
    - `done`: xong bình thường;
    - `stopped`: người dùng bấm Dừng (giữ phần chữ đã nhận);
-   - `error`: lỗi.
-6. Tin nhắn đầu tiên của hội thoại: đặt tiêu đề = 60 ký tự đầu câu hỏi (không gọi thêm LLM).
+   - `error`: lỗi; câu báo lỗi lưu ở cột `error` để mở lại hội thoại vẫn thấy đúng nguyên nhân.
+6. Tin nhắn đầu tiên của hội thoại: đặt tiêu đề = câu hỏi, dài quá 60 ký tự thì cắt ở khoảng trắng gần nhất và thêm "…" (không gọi thêm LLM).
 
 ### 8.4. Bảng dữ liệu
 
 | Bảng | Cột |
 |---|---|
 | `conversations` | `id` (uuid), `title`, `created_at`, `updated_at` |
-| `messages` | `id`, `conversation_id`, `role` (`user`/`assistant`), `content`, `mode`, `model`, `thinking_level`, `source`, `files` (jsonb), `links` (jsonb), `search_suggestions`, `input_tokens`, `output_tokens`, `thought_tokens`, `latency_ms`, `status` (`done`/`stopped`/`error`), `created_at` |
-| `documents` | `id`, `display_name`, `topic`, `gemini_document_name`, `size_bytes`, `status` (`processing`/`ready`/`failed`), `created_at` |
+| `messages` | `id`, `conversation_id`, `role` (`user`/`assistant`), `content`, `mode`, `model`, `thinking_level`, `source`, `files` (jsonb), `links` (jsonb), `search_suggestions`, `input_tokens`, `output_tokens`, `thought_tokens`, `latency_ms`, `status` (`done`/`stopped`/`error`), `error`, `created_at` |
+| `documents` | `id`, `display_name`, `topic`, `store`, `gemini_document_name`, `size_bytes`, `status` (`processing`/`ready`/`failed`), `created_at` |
 
 ### 8.5. Tải tài liệu lên
 
-1. Nhận file, ghi bảng `documents` với `status = processing`.
+1. Nhận file và kho đích, ghi bảng `documents` với `status = processing`.
 2. Tác vụ nền: `client.file_search_stores.upload_to_file_search_store(file, file_search_store_name, config={display_name, mime_type, custom_metadata})` → chờ `operation.done` → lưu `operation.response.document_name` vào `gemini_document_name`, `status = ready` (lỗi thì `failed`). (Cách `files.upload` + `import_file` làm mất tên file trên store, đã thử ở bước 0.)
 3. Trang Tài liệu tự làm mới để thấy trạng thái.
 4. `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})` (đã xác nhận ở bước 0).
-5. Khi api khởi động: thêm vào bảng các tài liệu đã có trên store mà bảng chưa có (ví dụ nạp ở bước 0); tài liệu kẹt `processing` (api khởi động lại giữa chừng) chuyển `failed`.
+5. Khi api khởi động, đồng bộ với mọi kho trong `FILE_SEARCH_STORES`: thêm tài liệu có trên kho mà bảng chưa có (ví dụ nạp ở bước 0); bỏ tài liệu `ready` không còn trên kho nào (xóa thẳng trên Google, hoặc kho bị bỏ khỏi cấu hình); tài liệu kẹt `processing` (api khởi động lại giữa chừng) chuyển `failed`.
 
 ---
 

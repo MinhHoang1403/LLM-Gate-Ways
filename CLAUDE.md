@@ -10,7 +10,7 @@
 
 Trang chat giống ChatGPT/Claude/Gemini, người dùng chọn model và mức suy luận của Gemini, hỏi theo hai chế độ:
 
-- **Tài liệu:** Gemini tự tìm trong tài liệu lưu trên **File Search store của Google**, trả lời kèm nguồn; không có thì tìm web (nếu bật) hoặc báo không có thông tin.
+- **Tài liệu:** Gemini tự tìm trong tài liệu lưu trên **các File Search store của Google** (tìm trong tất cả các kho cùng lúc), trả lời kèm nguồn; không có thì tìm web (nếu bật) hoặc báo không có thông tin.
 - **Chat tự do:** chat thẳng với Gemini, có thể bật tìm web.
 
 Kết nối Gemini bằng **API key** (không dùng cookie gemini.google.com, không dùng Gems).
@@ -70,7 +70,7 @@ Nơi để những thứ hay phải chỉnh (không viết cứng trong code):
 
 - Prompt: `core/prompts/*.md`, `eval/prompts/judge.md`
 - Model, mức suy luận, bật/tắt tìm web, từ khóa cấm, tên trợ lý: `core/config.toml`
-- Khóa bí mật (Gemini API key, mật khẩu Postgres), tên store, số lượt lịch sử: `.env` (mẫu `.env.example`)
+- Khóa bí mật (Gemini API key, mật khẩu Postgres), danh sách kho `FILE_SEARCH_STORES`, số lượt lịch sử: `.env` (mẫu `.env.example`)
 
 ## Làm giao diện (khối web)
 
@@ -91,7 +91,7 @@ cd core; cargo test; cargo fmt; cargo clippy -- -D warnings
 cd api; uv run pytest; uv run ruff check .
 cd web; npm run dev; npm run build
 cd eval; uv run run_eval.py                           # chạy bộ câu hỏi thử
-docker image prune                                    # dọn image cũ sau khi ổn định
+docker image prune                                    # dọn image treo; bản dự phòng: README mục 8
 ```
 
 ## Môi trường máy phát triển (Windows)
@@ -124,6 +124,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ✅ | tsc, eslint sạch, build được; thử thật trên trình duyệt với core + api (SQLite tạm): hỏi tài liệu, hỏi nối tiếp, tạo lại, dừng, lỗi 429 + Thử lại, trang Tài liệu, điện thoại. Thiết kế ở `web/DESIGN.md` |
 | 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ✅ | `docker compose up --build` chạy đủ 4 khối; migration Postgres tự chạy; thử trên trình duyệt: hỏi tài liệu, chặn, cuộc mới; ngắt giữa chừng lưu `stopped`; key không có trong file giao diện |
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ✅ | Kết quả: tài liệu 96%, hỏi tiếp 100%, ngoài tài liệu 100%, bị chặn 100% (đều đạt ngưỡng). Không cần chỉnh prompt hay tài liệu |
+| – | Sau MVP: báo lỗi Gemini theo nguyên nhân, nhiều kho tài liệu, rà soát toàn hệ thống | ✅ | core 28 test, api 24 test; tsc, eslint, clippy, ruff sạch; thử thật trên trình duyệt. Chi tiết ở Nhật ký |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -188,4 +189,11 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - api: cột `documents.store` (migration `ace28908c46c`, tài liệu cũ được ghi kho lúc khởi động), `GET /api/documents/stores` (tên hiển thị lấy từ Google), nạp vào kho đã chọn, kho lạ trả 400; đồng bộ tài liệu của mọi kho; 23 test.
   - web: ô chọn Kho và tên kho dưới tên tệp khi có từ hai kho. Lần đầu làm thành cột riêng thì bảng tràn, nút Xóa bị đẩy ra ngoài; đổi thành dòng phụ.
   - Thử thật với kho thử thứ hai (đã xóa sau khi thử): 3 câu hỏi trích đúng file ở đúng kho, nạp vào kho đã chọn, xóa tài liệu, điện thoại không tràn.
+- **16/12/2026** · Rà soát toàn hệ thống, dọn dẹp, đồng bộ Docker:
+  - Chạy lại toàn bộ: core 28 test, api 24 test, clippy, ruff (api, eval), tsc, eslint, build web, `docker compose config` đều sạch; hợp đồng core ↔ api ↔ web khớp.
+  - Sửa: khởi động api chỉ thêm tài liệu mới, không bỏ tài liệu đã mất trên Google (bỏ kho khỏi `.env` thì trang vẫn báo "Sẵn sàng" dù không còn được tìm); nay bỏ tài liệu `ready` không còn trên kho nào (thêm 1 test). `run_eval.py` chỉ hỏi lại khi `rate_limited`, nay hỏi lại cả `overloaded` (503).
+  - Dọn: `api/alembic/README` (file mẫu), `web/dist`, bộ đệm pytest/ruff, `eval/results.csv`, 2 hội thoại thử. `core/target` (1,3 GB) chưa xóa được: rust-analyzer của trình soạn thảo đang giữ file (`cargo clean` báo Access is denied).
+  - Tài liệu: kế hoạch (phạm vi, mã lỗi 7.3–7.4, route 8.3, bảng 8.4, đồng bộ 8.5), README (nhiều kho, dữ liệu lưu ở đâu, bản dự phòng Docker), CLAUDE.md.
+  - Docker: bản đang chạy gắn nhãn `fallback`, build bản mới làm `latest`; mỗi khối còn đúng 2 image. Không đụng image và build cache của dự án khác.
+  - Còn lại: file JS của web 1,47 MB (Vite cảnh báo trên 500 KB), chưa chia nhỏ vì chạy trên máy (`127.0.0.1`), tải gần như tức thì.
 

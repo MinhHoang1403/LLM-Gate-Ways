@@ -127,11 +127,25 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep):
 
 
 async def sync_with_store() -> None:
-    """Chạy khi khởi động: thêm vào bảng các tài liệu đã có trên các kho
-    (ví dụ nạp ở bước 0), ghi kho cho tài liệu cũ chưa có (trước khi có nhiều kho),
-    và đánh dấu failed các tài liệu kẹt ở processing do api khởi động lại giữa chừng."""
+    """Chạy khi khởi động, để bảng documents khớp với các kho đang cấu hình:
+    - thêm tài liệu có trên kho mà bảng chưa có (ví dụ nạp ở bước 0);
+    - bỏ tài liệu đã sẵn sàng mà không còn trên kho nào (xóa trực tiếp trên Google, hoặc kho
+      bị bỏ khỏi FILE_SEARCH_STORES), để trang Tài liệu không báo "Sẵn sàng" cho tệp không
+      còn được tìm;
+    - ghi kho cho tài liệu cũ chưa có (trước khi có nhiều kho);
+    - đánh dấu failed các tài liệu kẹt ở processing do api khởi động lại giữa chừng.
+    Đọc kho lỗi thì `list_documents` báo lỗi và không đổi gì (không xóa nhầm)."""
     store_docs = await file_search.list_documents()
+    found = {d.name for d in store_docs}
     async with SessionLocal() as session:
+        gone = await session.scalars(
+            select(Document).where(
+                Document.status == "ready", Document.gemini_document_name.not_in(found)
+            )
+        )
+        for doc in gone:
+            logger.info("bỏ tài liệu không còn trên kho nào: %s", doc.display_name)
+            await session.delete(doc)
         known = set((await session.scalars(select(Document.gemini_document_name))).all())
         no_store = await session.scalars(
             select(Document).where(

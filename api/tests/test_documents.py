@@ -98,6 +98,22 @@ async def test_sync_adds_store_documents_once(client, monkeypatch):
     }
 
 
+async def test_sync_removes_documents_gone_from_stores(client, monkeypatch):
+    async def fake_upload(*_args):
+        return "fileSearchStores/x/documents/old"
+
+    async def empty_list():
+        return []
+
+    monkeypatch.setattr(file_search, "upload", fake_upload)
+    await client.post("/api/documents", files={"file": ("old.md", b"x", "text/markdown")})
+    assert len((await client.get("/api/documents")).json()) == 1
+    # Kho không còn tài liệu đó (xóa trên Google hoặc kho bị bỏ khỏi cấu hình)
+    monkeypatch.setattr(file_search, "list_documents", empty_list)
+    await documents.sync_with_store()
+    assert (await client.get("/api/documents")).json() == []
+
+
 def test_store_list_from_settings():
     from app.config import Settings
 

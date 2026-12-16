@@ -43,6 +43,8 @@ CORE_CONFIG = ROOT.parent / "core" / "config.toml"
 THRESHOLDS = {"doc": 0.90, "followup": 0.80, "out": 1.0, "blocked": 1.0}
 RATE_LIMIT_WAIT = 60
 RATE_LIMIT_RETRIES = 3
+# Lỗi tạm thời đáng hỏi lại; web_search_quota, model_quota thì hỏi lại vẫn lỗi y hệt
+RETRY_CODES = {"rate_limited", "overloaded"}
 
 
 @dataclass
@@ -116,13 +118,14 @@ def ask_once(client: httpx.Client, cid: str, message: str, web: bool, regenerate
 
 
 def ask(client: httpx.Client, cid: str, message: str, web: bool) -> Answer:
-    """Như ask_once nhưng gặp 429 (hết lượt mỗi phút) thì chờ rồi hỏi lại."""
+    """Như ask_once nhưng gặp lỗi tạm thời thì chờ rồi hỏi lại: quá số lượt mỗi phút (429)
+    hoặc model quá tải (503, lõi đã tự thử lại mà chưa được). Mã lỗi theo core/src/api_types.rs."""
     answer = Answer()
     for attempt in range(RATE_LIMIT_RETRIES + 1):
         answer = ask_once(client, cid, message, web, regenerate=attempt > 0)
-        if answer.error_code != "rate_limited" or attempt == RATE_LIMIT_RETRIES:
+        if answer.error_code not in RETRY_CODES or attempt == RATE_LIMIT_RETRIES:
             return answer
-        print(f"    429, chờ {RATE_LIMIT_WAIT} giây rồi hỏi lại...", flush=True)
+        print(f"    {answer.error_code}, chờ {RATE_LIMIT_WAIT} giây rồi hỏi lại...", flush=True)
         time.sleep(RATE_LIMIT_WAIT)
     return answer
 
