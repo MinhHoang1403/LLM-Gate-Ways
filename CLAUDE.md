@@ -35,6 +35,7 @@ Repo GitHub: https://github.com/MinhHoang1403/LLM-Gate-Ways (nhánh chính `main
 | File | Dùng khi |
 |---|---|
 | `docs/ke-hoach-llm-gateway.md` | **Kế hoạch MVP, nguồn sự thật chính.** Đọc mục liên quan trước khi làm mỗi phần |
+| `docs/ke-hoach-dang-nhap-phan-quyen.md` | Thiết kế đăng nhập, workspace, phân quyền (chờ duyệt) |
 | `docs/ke-hoach-san-pham-day-du.md` | Kế hoạch sản phẩm đầy đủ. Chỉ tham khảo, không làm khi chưa được yêu cầu |
 | `rules.md` | Quy tắc làm việc |
 
@@ -206,3 +207,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - web: mục Kho tài liệu (`components/documents/StoreManager.tsx`); chưa có kho thì ẩn vùng tải tệp.
   - Lỗi đã sửa khi thử: chọn Đổi tên thì ô nhập không nhận con trỏ vì menu Radix trả con trỏ về nút `…` (nút vẫn còn); chặn bằng `onCloseAutoFocus` và tự đặt con trỏ. Lưu ý khi thử: khung trình duyệt chạy nền chỉ chạy xong hiệu ứng đóng menu khi chụp màn hình, kiểm bằng script ngay sau đó dễ báo sai; bấm theo tọa độ trong khung bị co dễ trượt, nên bấm theo tham chiếu phần tử.
   - Thử thật: tạo kho "Nội bộ nhân viên (thử)", nạp sổ tay nhân viên giả lập, hỏi "bao nhiêu ngày phép" trả lời đúng file ngay; tắt kho thì báo không có; đổi tên; xóa qua hộp xác nhận (Google chỉ còn kho `thoi-trang-may`); kho chính vẫn trả lời đúng; điện thoại không tràn.
+- **16/12/2026** · Nghiên cứu và thiết kế đăng nhập, workspace, phân quyền (`docs/ke-hoach-dang-nhap-phan-quyen.md`, chưa code): admin chính duy nhất (tạo bằng lệnh), admin workspace do admin chính bổ nhiệm, nhân viên, tài khoản thường tự đăng ký. Tách dữ liệu 5 lớp: workspace lấy từ phiên, truy vấn lọc theo workspace (khác workspace trả 404), RLS Postgres với tài khoản `llm_app` không phải superuser (hiện api dùng superuser nên RLS sẽ vô hiệu nếu không đổi), Gemini chỉ nhận kho của workspace, tải lại trang khi đổi tài khoản. Nguồn: OWASP (Password Storage, Session, CSRF, Authentication, Multi-Tenant, IDOR, Authorization), NIST 800-63B-4, FastAPI (pwdlib). Phát hiện: đồng bộ lúc khởi động đang tự nhận mọi kho trên Google, phải đổi sang mục "Chưa gán" khi có workspace. 5 điểm chờ chủ dự án quyết định (mục 10).
