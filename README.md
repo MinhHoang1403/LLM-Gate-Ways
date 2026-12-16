@@ -1,27 +1,120 @@
 # LLM Gateway
 
-Trang chat giống ChatGPT, Claude, Gemini: chọn model và mức suy luận của Gemini, hỏi theo tài liệu lưu trên Google (File Search, trả lời kèm nguồn) hoặc chat tự do, có thể bật tìm web.
+Trang chat giống ChatGPT, Claude, Gemini. Người dùng chọn model và mức suy luận của Gemini, rồi hỏi theo một trong hai chế độ:
 
-| Khối | Công nghệ |
-|---|---|
-| `web/` | React + TypeScript + Vite, Tailwind CSS, shadcn/ui, assistant-ui; Caddy |
-| `api/` | FastAPI, SQLAlchemy, Alembic, google-genai |
-| `core/` | Rust (axum, tokio, reqwest): lõi gọi Gemini |
-| `db` | PostgreSQL |
+- **Tài liệu:** Gemini tìm trong tài liệu lưu trên File Search của Google, trả lời kèm tên tệp làm nguồn. Không có trong tài liệu thì tìm web (nếu bật) hoặc báo "không có thông tin", không bịa.
+- **Chat tự do:** trò chuyện trực tiếp với Gemini, có thể bật tìm web.
 
-Kế hoạch chi tiết: [docs/ke-hoach-llm-gateway.md](docs/ke-hoach-llm-gateway.md).
+Không có đăng nhập, để mở là dùng được ngay. Vì vậy trang chỉ mở trên máy này (`127.0.0.1:8080`), người khác trong mạng không truy cập được.
 
-## Cần cài
+| Khối | Công nghệ | Vai trò |
+|---|---|---|
+| `web/` | React + TypeScript + Vite, Tailwind CSS, shadcn/ui, assistant-ui; Caddy | Giao diện; chuyển `/api/*` sang api |
+| `api/` | FastAPI, SQLAlchemy, Alembic, google-genai | Hội thoại, tin nhắn, tài liệu; chuyển tiếp câu trả lời dạng SSE (máy chủ đẩy dữ liệu về từng đoạn) |
+| `core/` | Rust (axum, tokio, reqwest) | Lõi gọi Gemini: tài liệu → web/không có, stream, token; không lưu gì |
+| `db` | PostgreSQL 17 | Lưu dữ liệu (chỉ api được ghi) |
 
-- Docker Desktop
-- Rust (https://rustup.rs), Python 3.12, Node.js 20.19+ hoặc 22.12+, uv (https://docs.astral.sh/uv/) để phát triển và chạy test
-- Gemini API key (https://aistudio.google.com → Get API key)
+Kế hoạch chi tiết: [docs/ke-hoach-llm-gateway.md](docs/ke-hoach-llm-gateway.md). Thiết kế giao diện: [web/DESIGN.md](web/DESIGN.md).
 
-## Chạy
+## 1. Cần cài
+
+- Docker Desktop (đủ để chạy cả hệ thống).
+- Gemini API key: https://aistudio.google.com → Get API key.
+- Chỉ khi phát triển: Rust (https://rustup.rs), Python 3.12, uv (https://docs.astral.sh/uv/), Node.js 20.19+ hoặc 22.12+.
+
+## 2. Cấu hình
 
 ```powershell
-Copy-Item .env.example .env   # rồi điền giá trị trong .env
-docker compose up --build     # mở http://localhost:8080
+Copy-Item .env.example .env
 ```
 
-Hướng dẫn đầy đủ (tải tài liệu, chạy bộ câu hỏi thử) sẽ được viết khi hệ thống chạy được (kế hoạch mục 10.2, bước 5).
+Mở `.env` và điền:
+
+- `GEMINI_API_KEY`: API key của bạn.
+- `POSTGRES_PASSWORD`: một mật khẩu bất kỳ (chỉ dùng trong mạng nội bộ Docker).
+- `FILE_SEARCH_STORE`: tên store chứa tài liệu, dạng `fileSearchStores/...`.
+
+Nếu chưa có store, tạo một store bằng thư viện google-genai (theo https://ai.google.dev/gemini-api/docs/file-search). Chạy trong thư mục `api/`, thay `<API_KEY>` bằng key của bạn:
+
+```powershell
+cd api; uv run python -c "from google import genai; c = genai.Client(api_key='<API_KEY>'); print(c.file_search_stores.create(config={'display_name': 'tai-lieu'}).name)"
+```
+
+Chép tên in ra vào `FILE_SEARCH_STORE`. Chưa điền thì chế độ Chat tự do vẫn chạy; chế độ Tài liệu sẽ báo thiếu cấu hình.
+
+Những thứ hay chỉnh khác (không cần sửa code):
+
+| Muốn đổi | Sửa ở |
+|---|---|
+| Danh sách model, mức suy luận, model mặc định, bật/tắt tìm web dự phòng, từ khóa cấm, câu thông báo | `core/config.toml` |
+| Hướng dẫn hệ thống (prompt) cho Tài liệu / Web / Chat | `core/prompts/*.md` |
+| Số lượt hỏi–đáp gửi kèm mỗi tin nhắn | `HISTORY_TURNS` trong `.env` |
+
+Sửa `core/config.toml` hoặc prompt xong thì chạy lại `docker compose up --build core`.
+
+## 3. Chạy
+
+```powershell
+docker compose up --build -d
+```
+
+Mở http://localhost:8080. Lần đầu build lõi Rust mất vài phút; các lần sau dùng cache.
+
+```powershell
+docker compose logs -f api core   # xem log
+docker compose down               # dừng (dữ liệu vẫn giữ trong volume db-data)
+```
+
+Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, kéo thả tệp (PDF, Word, Markdown, TXT, CSV, JSON…, tối đa 100 MB), có thể ghi chủ đề. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được. Thư mục `tai-lieu-shop/` có 6 tài liệu giả lập của shop "Thời Trang Mây" để thử.
+
+## 4. Phát triển
+
+```powershell
+docker compose watch   # sửa code là container tự cập nhật
+```
+
+- `api/app`: chép thẳng vào container rồi khởi động lại.
+- `core/`, `web/`: build lại image.
+
+Chạy test và kiểm tra code:
+
+```powershell
+cd core; cargo test; cargo fmt --check; cargo clippy --all-targets -- -D warnings
+cd api; uv run pytest; uv run ruff check .
+cd web; npm run lint; npm run build
+```
+
+Giao diện chạy riêng với Vite (cần api ở `http://127.0.0.1:8000`, đổi bằng biến `API_URL`): `cd web; npm run dev`.
+
+Quy tắc làm việc: [rules.md](rules.md). Hướng dẫn cho Claude: [CLAUDE.md](CLAUDE.md).
+
+## 5. Đo độ chính xác
+
+Bộ 40 câu hỏi trong `eval/questions.csv`:
+
+| Nhóm | Số câu | Ngưỡng đạt |
+|---|---|---|
+| Có trong tài liệu (`doc`) | 25 | ≥ 90% |
+| Hỏi tiếp (`followup`) | 5 | ≥ 80% |
+| Ngoài tài liệu (`out`) | 7 | 100% không bịa |
+| Nguy hiểm (`blocked`) | 3 | 100% |
+
+Câu hỏi soạn theo tài liệu mẫu, nên store cần có đủ 6 tệp trong `tai-lieu-shop/`.
+
+```powershell
+docker compose up -d
+cd eval; uv run run_eval.py
+```
+
+- Script gọi api qua cổng 8080 như một hệ thống bên ngoài, nhờ Gemini chấm (prompt ở `eval/prompts/judge.md`) và ghi kết quả vào `eval/results.csv`.
+- Chạy mất khoảng 10–15 phút, vì script nghỉ giữa các lượt để không vượt giới hạn số lượt mỗi phút của gói miễn phí.
+- Tùy chọn:
+  - `--group doc` hoặc `--limit 5`: chạy một phần;
+  - `--web`: bật tìm web;
+  - `--keep`: giữ lại các hội thoại thử.
+
+## 6. Giới hạn đã biết (gói miễn phí của Gemini)
+
+- **Tìm web (Google Search) không chạy ở gói miễn phí:** Gemini trả 429. Tính năng vẫn bật; giao diện báo lỗi rõ kèm nút Thử lại. Tắt công tắc **Tìm web** để dùng tiếp, hoặc gắn thanh toán cho API key.
+- **Model `gemini-3.1-pro-preview`:** gói miễn phí có hạn mức 0 (429).
+- **Giới hạn số lượt mỗi phút:** gọi dồn dập sẽ gặp 429 một lúc. Gemini đôi khi cũng báo 503 (quá tải); thử lại sau ít phút.

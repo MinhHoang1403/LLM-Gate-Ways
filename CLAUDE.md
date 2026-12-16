@@ -118,12 +118,12 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | – | Repo GitHub, Git | ✅ | |
 | 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | ✅ | Store `thoitrangmay` có 6 tài liệu; fixtures docs, docs-stream, chat-stream, lỗi. Google Search bị 429 ở gói miễn phí |
 | 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ✅ | 6 file shop thời trang giả lập "Thời Trang Mây" |
-| 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
+| 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ✅ | 25 tài liệu, 5 hỏi tiếp, 7 ngoài tài liệu, 3 bị chặn |
 | 1 | core: config, provider, gemini + test, answer, route | ✅ | 23 test qua, clippy sạch; gọi thật: docs, hỏi tiếp, hỏi lại, không có, chặn, chat stream đúng; tìm web báo lỗi 429 rõ ràng |
 | 2 | api: config, db, models + migration, routers, core_client, file_search | ✅ | 18 test qua (SQLite + lõi giả lập), ruff sạch; file_search đọc store thật. Chạy với Postgres + core thật kiểm ở bước 4 |
 | 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ✅ | tsc, eslint sạch, build được; thử thật trên trình duyệt với core + api (SQLite tạm): hỏi tài liệu, hỏi nối tiếp, tạo lại, dừng, lỗi 429 + Thử lại, trang Tài liệu, điện thoại. Thiết kế ở `web/DESIGN.md` |
 | 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ✅ | `docker compose up --build` chạy đủ 4 khối; migration Postgres tự chạy; thử trên trình duyệt: hỏi tài liệu, chặn, cuộc mới; ngắt giữa chừng lưu `stopped`; key không có trong file giao diện |
-| 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ⬜ | |
+| 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ✅ | Kết quả: tài liệu 96%, hỏi tiếp 100%, ngoài tài liệu 100%, bị chặn 100% (đều đạt ngưỡng). Không cần chỉnh prompt hay tài liệu |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -165,3 +165,8 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - web: node build → caddy.
   - `develop.watch`: api chép code rồi khởi động lại; core, web build lại.
   - Thời gian lưu trong Postgres có múi giờ (`Z`), giao diện hiện đúng giờ máy.
+- **16/12/2026** · Bước 5 (bộ câu hỏi thử):
+  - `eval/run_eval.py` gọi api qua Caddy (như trình duyệt), mỗi câu một cuộc trò chuyện riêng rồi xóa; chấm: `blocked` phải bị chặn, `out` phải là không có/tìm web, `doc`/`followup` phải từ tài liệu, đúng file và Gemini chấm ĐÚNG theo `eval/prompts/judge.md`. Gặp 429 thì chờ 60 giây, hỏi lại bằng `regenerate`.
+  - Lần chạy đầu tài liệu 88%: cả 3 câu sai đều do đáp án mẫu đòi chi tiết người hỏi không hỏi (cách là áo lụa, cách phơi áo len) hoặc ghi sai (thành viên Vàng là miễn phí giao hàng mọi đơn, 10.000.000 đồng là điều kiện lên hạng). Sửa đáp án mẫu, không sửa prompt.
+  - Lần chạy lại cả 40 câu: tài liệu 96% (1 câu Gemini trả 503 quá tải), hỏi tiếp, ngoài tài liệu, bị chặn đều 100%. `eval/results.csv` không commit.
+  - Dọn image: xóa image cargo-chef tải về khi dò lỗi glibc; `docker image prune` không còn image treo.
