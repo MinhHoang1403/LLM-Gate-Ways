@@ -85,6 +85,13 @@ Không dùng:
 
 ## Nhiều kho tài liệu (16/12/2026)
 
-- Trang Tài liệu: có từ hai kho (FILE_SEARCH_STORES) thì hiện ô **Kho** (Select của shadcn, rộng `sm:w-64`) cạnh ô Chủ đề, trước vùng thả tệp. Một kho thì không hiện gì thêm.
+- Trang Tài liệu: có từ hai kho thì hiện ô **Kho** (Select của shadcn, rộng `sm:w-64`) cạnh ô Chủ đề, trước vùng thả tệp. Một kho thì không hiện gì thêm.
 - Tên kho hiện thành dòng phụ `text-xs text-muted-foreground` dưới tên tệp, không thành cột riêng: thêm cột làm bảng tràn (813 px trong khung 676 px khi thanh bên mở, màn 1024 px), và điện thoại vẫn thấy kho.
 
+## Quản lý kho trên giao diện (16/12/2026)
+
+- Mục **Kho tài liệu** đứng đầu trang Tài liệu (trước Tải tài liệu lên), vì phải có kho mới nạp được tệp. Danh sách kho là `ul` viền mảnh `rounded-xl border bg-card`, mỗi dòng: tên kho (đậm, cắt `truncate`), dòng phụ số tài liệu; bên phải nhãn "Dùng khi trả lời" (ẩn trên điện thoại, công tắc vẫn có `aria-label`), công tắc, nút `…` (Đổi tên, Xóa kho).
+- Kho đang tắt: dòng phụ ghi "đang tắt, chế độ Tài liệu không tìm trong kho này" (không chỉ dựa vào màu công tắc).
+- Tạo kho: ô nhập + nút **Tạo kho** dưới danh sách; chưa có kho thì khối rỗng `bg-muted/50` hướng dẫn và ô nhập tự nhận con trỏ, vùng tải tệp ẩn đi.
+- Xóa kho dùng AlertDialog nêu số tài liệu sẽ mất và gợi ý tắt thay vì xóa (theo ui-ux-pro-max: xác nhận trước thao tác không hoàn tác được; báo thành công bằng toast).
+- Đổi tên tại chỗ như đổi tên hội thoại. Menu của Radix đóng thì trả con trỏ về nút `…`; ở đây nút còn nên phải chặn (`onCloseAutoFocus`) và tự đặt con trỏ vào ô nhập.

@@ -1,8 +1,8 @@
 """Quản lý tài liệu trên File Search store của Gemini.
 
-Việc của file này: tải file lên một kho (kèm metadata chủ đề), chờ Google xử lý xong,
-liệt kê tài liệu của mọi kho, xóa tài liệu, đọc tên hiển thị của các kho.
-Danh sách kho đọc từ FILE_SEARCH_STORES trong .env. Dùng thư viện chính thức google-genai:
+Việc của file này: tạo và xóa kho, tải file lên một kho (kèm metadata chủ đề),
+chờ Google xử lý xong, liệt kê và xóa tài liệu. Danh sách kho do bảng `stores` quản lý.
+Dùng thư viện chính thức google-genai:
 https://aistudio.google.com/docs/file-search
 
 Tên hàm, tham số đã kiểm bằng lời gọi thật với google-genai 3.10 (CLAUDE.md, điểm 6.6):
@@ -10,7 +10,9 @@ Tên hàm, tham số đã kiểm bằng lời gọi thật với google-genai 3.
   config={display_name, mime_type, custom_metadata})` giữ được tên file
   (cách `files.upload` + `import_file` làm mất tên);
 - `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`;
-- `file_search_stores.get(name=...)` trả `display_name` của kho.
+- `file_search_stores.create(config={"display_name": ...})`, `file_search_stores.list()`,
+  `file_search_stores.delete(name=..., config={"force": True})` (xóa cả tài liệu bên trong);
+  đã gọi thật khi thử nhiều kho (CLAUDE.md, điểm 6.6).
 """
 
 import asyncio
@@ -19,6 +21,7 @@ import mimetypes
 from dataclasses import dataclass
 
 from google import genai
+from google.genai import errors as genai_errors
 
 from app.config import get_settings
 
@@ -43,22 +46,8 @@ class StoreDocument:
     store: str
 
 
-@dataclass
-class StoreInfo:
-    name: str
-    display_name: str
-
-
 def _client() -> genai.Client:
     return genai.Client(api_key=get_settings().gemini_api_key)
-
-
-def stores() -> list[str]:
-    """Các kho đã cấu hình; chưa có kho nào thì báo lỗi rõ ràng."""
-    names = get_settings().stores
-    if not names:
-        raise FileSearchError("Chưa cấu hình FILE_SEARCH_STORES trong .env.")
-    return names
 
 
 def store_of(document_name: str) -> str:
@@ -66,18 +55,28 @@ def store_of(document_name: str) -> str:
     return document_name.split("/documents/", 1)[0]
 
 
-async def list_stores() -> list[StoreInfo]:
-    """Tên hiển thị của từng kho; không đọc được thì dùng tên kho trên Google."""
-    client = _client().aio
-    result: list[StoreInfo] = []
-    for name in stores():
-        try:
-            store = await client.file_search_stores.get(name=name)
-            label = store.display_name or name
-        except Exception:
-            label = name
-        result.append(StoreInfo(name=name, display_name=label))
-    return result
+async def create_store(display_name: str) -> str:
+    """Tạo kho mới trên Google, trả tên dạng fileSearchStores/..."""
+    store = await _client().aio.file_search_stores.create(config={"display_name": display_name})
+    if not store.name:
+        raise FileSearchError("Google không trả tên kho sau khi tạo.")
+    return store.name
+
+
+async def delete_store(name: str) -> None:
+    """Xóa kho trên Google cùng mọi tài liệu bên trong (force). Kho không còn (404) thì bỏ qua."""
+    try:
+        await _client().aio.file_search_stores.delete(name=name, config={"force": True})
+    except genai_errors.APIError as e:
+        if e.code != 404:
+            raise
+
+
+async def list_project_stores() -> list[tuple[str, str]]:
+    """Mọi kho có trên Google của API key này: (tên, tên hiển thị).
+    Dùng một lần khi bảng stores còn trống, để nhận các kho đã tạo trước đây."""
+    pager = await _client().aio.file_search_stores.list()
+    return [(s.name or "", s.display_name or s.name or "") async for s in pager if s.name]
 
 
 def guess_mime(filename: str) -> str:
@@ -110,11 +109,11 @@ async def upload(content: bytes, filename: str, topic: str | None, store: str) -
     return op.response.document_name
 
 
-async def list_documents() -> list[StoreDocument]:
-    """Tài liệu đang có trên mọi kho (dùng để đồng bộ với bảng documents)."""
+async def list_documents(stores: list[str]) -> list[StoreDocument]:
+    """Tài liệu đang có trên các kho `stores` (dùng để đồng bộ với bảng documents)."""
     client = _client().aio
     docs: list[StoreDocument] = []
-    for store in stores():
+    for store in stores:
         docs.extend(await _list_store(client, store))
     return docs
 

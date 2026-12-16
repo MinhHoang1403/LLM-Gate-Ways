@@ -32,15 +32,12 @@ Mở `.env` và điền:
 
 - `GEMINI_API_KEY`: API key của bạn.
 - `POSTGRES_PASSWORD`: một mật khẩu bất kỳ (chỉ dùng trong mạng nội bộ Docker).
-- `FILE_SEARCH_STORES`: các kho tài liệu dạng `fileSearchStores/...`, cách nhau bằng dấu phẩy. Chế độ Tài liệu tìm trong **tất cả** các kho cùng lúc (Gemini tự lấy đoạn liên quan ở kho nào cũng được). Kho đầu tiên là kho mặc định khi nạp tài liệu; có từ hai kho thì trang Tài liệu cho chọn kho.
+Kho tài liệu (File Search store của Google) **không cần cấu hình**: vào trang **Tài liệu** trên giao diện, bấm **Tạo kho**, rồi nạp tệp vào kho đó. Tạo xong là hỏi được ngay, không phải sửa `.env` hay khởi động lại.
 
-Nếu chưa có store, tạo một store bằng thư viện google-genai (theo https://ai.google.dev/gemini-api/docs/file-search). Chạy trong thư mục `api/`, thay `<API_KEY>` bằng key của bạn:
-
-```powershell
-cd api; uv run python -c "from google import genai; c = genai.Client(api_key='<API_KEY>'); print(c.file_search_stores.create(config={'display_name': 'Tài liệu cửa hàng'}).name)"
-```
-
-`display_name` là tên kho hiện trên trang Tài liệu. Chép tên in ra vào `FILE_SEARCH_STORES` (thêm kho thì nối sau dấu phẩy), rồi chạy `docker compose up -d core api` để nạp lại cấu hình. Chưa điền thì chế độ Chat tự do vẫn chạy; chế độ Tài liệu sẽ báo thiếu cấu hình.
+- Chế độ Tài liệu tìm trong **tất cả** các kho đang bật cùng lúc (Gemini tự lấy đoạn liên quan ở kho nào cũng được).
+- Công tắc **Dùng khi trả lời** tạm tắt một kho mà không mất tài liệu; **Xóa kho** xóa vĩnh viễn kho và tài liệu bên trong trên Google.
+- Lần đầu chạy, api tự nhận các kho đã có trên Google của API key (ví dụ kho tạo từ trước bằng `FILE_SEARCH_STORES` ở bản cũ).
+- Chưa có kho nào thì chế độ Chat tự do vẫn chạy; chế độ Tài liệu báo cần tạo kho.
 
 Những thứ hay chỉnh khác (không cần sửa code):
 
@@ -65,7 +62,7 @@ docker compose logs -f api core   # xem log
 docker compose down               # dừng (dữ liệu vẫn giữ trong volume db-data)
 ```
 
-Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, kéo thả tệp (PDF, Word, Markdown, TXT, CSV, JSON…, tối đa 100 MB), có thể ghi chủ đề; có từ hai kho thì chọn kho trước khi thả tệp. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được. Thư mục `tai-lieu-shop/` có 6 tài liệu giả lập của shop "Thời Trang Mây" để thử.
+Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, tạo kho nếu chưa có, rồi kéo thả tệp (PDF, Word, Markdown, TXT, CSV, JSON…, tối đa 100 MB), có thể ghi chủ đề; có từ hai kho thì chọn kho trước khi thả tệp. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được. Thư mục `tai-lieu-shop/` có 6 tài liệu giả lập của shop "Thời Trang Mây" để thử.
 
 ## 4. Phát triển
 
@@ -124,10 +121,10 @@ cd eval; uv run run_eval.py
 
 | Dữ liệu | Nơi lưu |
 |---|---|
-| Hội thoại, tin nhắn, nguồn, số token, câu báo lỗi; danh sách tài liệu | PostgreSQL, volume Docker `db-data` (còn sau khi tắt hay build lại; `docker compose down -v` sẽ xóa) |
+| Hội thoại, tin nhắn, nguồn, số token, câu báo lỗi; danh sách kho và tài liệu | PostgreSQL, volume Docker `db-data` (còn sau khi tắt hay build lại; `docker compose down -v` sẽ xóa) |
 | Nội dung tài liệu (đã chia đoạn, lập chỉ mục) | File Search store trên máy chủ Google, đến khi xóa |
 | Lựa chọn trên giao diện (model, mức suy luận, chế độ, Tìm web, thanh bên) | localStorage của trình duyệt |
-| API key, mật khẩu Postgres, danh sách kho | `.env` (không commit) |
+| API key, mật khẩu Postgres | `.env` (không commit) |
 
 ## 8. Bản dự phòng Docker
 

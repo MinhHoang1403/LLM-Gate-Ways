@@ -1,8 +1,8 @@
 /**
- * Trang Tài liệu (kế hoạch mục 9.2): kéo thả tải tệp lên File Search, chọn chủ đề,
- * bảng tài liệu với trạng thái (đang nạp / sẵn sàng / lỗi), nút xóa.
- * Có từ hai kho trở lên (FILE_SEARCH_STORES) thì hiện ô chọn kho khi nạp và tên kho dưới tên tệp;
- * một kho thì giữ giao diện gọn như cũ.
+ * Trang Tài liệu (kế hoạch mục 9.2): quản lý kho (StoreManager), kéo thả tải tệp lên File Search,
+ * chọn chủ đề, bảng tài liệu với trạng thái (đang nạp / sẵn sàng / lỗi), nút xóa.
+ * Có từ hai kho trở lên thì hiện ô chọn kho khi nạp và tên kho dưới tên tệp;
+ * một kho thì giữ giao diện gọn; chưa có kho thì ẩn vùng tải lên (phải tạo kho trước).
  * Tệp đang nạp thì tự làm mới bảng mỗi 3 giây cho tới khi xong.
  */
 import { useRef, useState, type DragEvent } from 'react'
@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { StoreManager } from '@/components/documents/StoreManager'
 import {
   Table,
   TableBody,
@@ -55,7 +56,7 @@ function StatusBadge({ status }: { status: DocumentStatus }) {
   )
 }
 
-/** Tên hiển thị của kho; kho không còn trong cấu hình thì hiện phần cuối tên trên Google. */
+/** Tên hiển thị của kho; kho không còn trong bảng thì hiện phần cuối tên trên Google. */
 function storeLabel(stores: StoreItem[], name: string | null): string {
   if (!name) return '–'
   return stores.find((s) => s.name === name)?.display_name ?? name.replace('fileSearchStores/', '')
@@ -65,16 +66,17 @@ function UploadZone({ stores }: { stores: StoreItem[] }) {
   const queryClient = useQueryClient()
   const inputRef = useRef<HTMLInputElement>(null)
   const [topic, setTopic] = useState('')
-  // null = kho đầu tiên (api tự chọn); chỉ cho chọn khi có từ hai kho
+  // null = kho tạo đầu tiên; chỉ cho chọn khi có từ hai kho. Kho đã chọn bị xóa thì về kho đầu.
   const [store, setStore] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  const chosenStore = store ?? stores[0]?.name ?? null
+  const chosenStore = stores.some((s) => s.name === store) ? store : (stores[0]?.name ?? null)
 
   const upload = useMutation({
     mutationFn: (file: File) => api.uploadDocument(file, topic, chosenStore),
     onSuccess: (doc) => {
       toast.success(`Đang nạp "${doc.display_name}". Thường mất dưới một phút.`)
       queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY })
+      queryClient.invalidateQueries({ queryKey: STORES_KEY })
     },
     onError: (err, file) => toast.error(`Không tải lên được "${file.name}": ${err.message}`),
   })
@@ -95,7 +97,7 @@ function UploadZone({ stores }: { stores: StoreItem[] }) {
 
   return (
     <section aria-labelledby="upload-title" className="flex flex-col gap-3">
-      <h2 id="upload-title" className="sr-only">
+      <h2 id="upload-title" className="text-base font-semibold">
         Tải tài liệu lên
       </h2>
       {/* Ô Kho và Chủ đề đặt trước vùng thả: tệp được tải lên ngay khi chọn nên phải chọn trước */}
@@ -176,7 +178,10 @@ function DocumentsTable({ documents, stores }: { documents: DocumentItem[]; stor
   const [deleting, setDeleting] = useState<DocumentItem | null>(null)
   const remove = useMutation({
     mutationFn: (id: string) => api.deleteDocument(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY })
+      queryClient.invalidateQueries({ queryKey: STORES_KEY })
+    },
     onError: (err) => toast.error(`Không xóa được: ${err.message}`),
   })
 
@@ -292,7 +297,7 @@ function DocumentsSection({ stores }: { stores: StoreItem[] }) {
       <div className="rounded-xl bg-muted/50 px-6 py-10 text-center">
         <p className="font-medium">Chưa có tài liệu nào</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Tải tệp lên ở trên. Khi tệp sẵn sàng, chế độ Tài liệu sẽ trả lời từ tệp đó.
+          Tạo kho rồi tải tệp lên ở trên. Khi tệp sẵn sàng, chế độ Tài liệu sẽ trả lời từ tệp đó.
         </p>
       </div>
     )
@@ -300,9 +305,27 @@ function DocumentsSection({ stores }: { stores: StoreItem[] }) {
   return <DocumentsTable documents={documents.data} stores={stores} />
 }
 
+function StoresSection({ stores }: { stores: ReturnType<typeof useStores> }) {
+  if (stores.isPending) return <Skeleton className="h-28 w-full rounded-xl" aria-label="Đang tải kho" />
+  if (stores.isError) {
+    return (
+      <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-danger-soft px-4 py-3 text-sm">
+        <span>Không tải được danh sách kho: {stores.error.message}</span>
+        <Button size="sm" variant="outline" onClick={() => stores.refetch()}>
+          Thử lại
+        </Button>
+      </div>
+    )
+  }
+  return <StoreManager stores={stores.data} />
+}
+
+function useStores() {
+  return useQuery({ queryKey: STORES_KEY, queryFn: api.stores })
+}
+
 export function DocumentsPage() {
-  // Danh sách kho ít đổi: lỗi hay đang tải thì coi như một kho (giao diện gọn như cũ)
-  const stores = useQuery({ queryKey: STORES_KEY, queryFn: api.stores, staleTime: 5 * 60_000 })
+  const stores = useStores()
   const storeList = stores.data ?? []
   return (
     <div className="h-full overflow-y-auto">
@@ -310,11 +333,12 @@ export function DocumentsPage() {
         <header className="flex flex-col gap-2">
           <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">Tài liệu</h1>
           <p className="max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong tất cả các kho, chỉ
+            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong các kho đang bật, chỉ
             trả lời từ các tệp đã sẵn sàng và ghi rõ tên tệp làm nguồn.
           </p>
         </header>
-        <UploadZone stores={storeList} />
+        <StoresSection stores={stores} />
+        {storeList.length > 0 && <UploadZone stores={storeList} />}
         <section aria-labelledby="list-title" className="flex flex-col gap-3">
           <h2 id="list-title" className="text-base font-semibold">
             Đã nạp

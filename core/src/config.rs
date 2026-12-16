@@ -2,7 +2,7 @@
 //!
 //! Việc của file này:
 //! - đọc `config.toml` (cổng, model, mức suy luận, bật/tắt tìm web, từ khóa cấm, câu chữ hiển thị);
-//! - đọc khóa bí mật từ biến môi trường (GEMINI_API_KEY, FILE_SEARCH_STORES);
+//! - đọc khóa bí mật từ biến môi trường (GEMINI_API_KEY);
 //! - đọc nội dung các file trong `prompts/` và thay `{assistant_name}`.
 //!
 //! Mọi phần khác của lõi lấy cấu hình qua đây, không tự đọc file.
@@ -118,9 +118,6 @@ pub struct Config {
     pub models: Vec<ModelConfig>,
     pub prompts: Prompts,
     pub gemini_api_key: String,
-    /// Các kho tài liệu dạng `fileSearchStores/...`; chế độ Tài liệu tìm trong tất cả.
-    /// Danh sách trống thì chế độ Tài liệu báo lỗi rõ ràng.
-    pub file_search_stores: Vec<String>,
 }
 
 impl Config {
@@ -133,27 +130,11 @@ impl Config {
 /// Nạp cấu hình từ thư mục `dir` (chứa `config.toml` và `prompts/`) và từ biến môi trường.
 pub fn load(dir: &Path) -> Result<Config, ConfigError> {
     let api_key = env_value("GEMINI_API_KEY").ok_or(ConfigError::MissingEnv("GEMINI_API_KEY"))?;
-    let stores = parse_store_list(&env_value("FILE_SEARCH_STORES").unwrap_or_default());
-    load_with(dir, api_key, stores)
-}
-
-/// Tách danh sách kho viết cách nhau bằng dấu phẩy, bỏ khoảng trắng, dòng trống và kho trùng.
-pub fn parse_store_list(raw: &str) -> Vec<String> {
-    let mut stores: Vec<String> = Vec::new();
-    for name in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-        if !stores.iter().any(|s| s == name) {
-            stores.push(name.to_string());
-        }
-    }
-    stores
+    load_with(dir, api_key)
 }
 
 /// Phần nạp không phụ thuộc biến môi trường, để test gọi trực tiếp.
-pub fn load_with(
-    dir: &Path,
-    gemini_api_key: String,
-    file_search_stores: Vec<String>,
-) -> Result<Config, ConfigError> {
+pub fn load_with(dir: &Path, gemini_api_key: String) -> Result<Config, ConfigError> {
     let raw = read_file(&dir.join("config.toml"))?;
     let file: FileConfig = toml::from_str(&raw)?;
     validate(&file)?;
@@ -176,7 +157,6 @@ pub fn load_with(
         models: file.models,
         prompts,
         gemini_api_key,
-        file_search_stores,
     })
 }
 
@@ -236,18 +216,9 @@ mod tests {
 
     #[test]
     fn loads_project_config() {
-        let cfg = load_with(core_dir(), "key".into(), Vec::new()).expect("config.toml hợp lệ");
+        let cfg = load_with(core_dir(), "key".into()).expect("config.toml hợp lệ");
         assert!(cfg.model(&cfg.answer.default_model).is_some());
         assert!(!cfg.prompts.docs.contains("{assistant_name}"));
         assert!(cfg.prompts.docs.contains("[[KHONG_CO]]"));
-    }
-
-    #[test]
-    fn store_list_trims_and_dedupes() {
-        assert_eq!(
-            parse_store_list(" fileSearchStores/a, fileSearchStores/b ,,fileSearchStores/a "),
-            ["fileSearchStores/a", "fileSearchStores/b"]
-        );
-        assert!(parse_store_list("  ").is_empty());
     }
 }

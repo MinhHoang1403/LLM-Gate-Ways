@@ -9,8 +9,6 @@ import tempfile
 _db_dir = tempfile.mkdtemp(prefix="llm-api-test-")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_db_dir}/test.db"
 os.environ["CORE_URL"] = "http://core-test"
-# Hai kho giả lập: kho đầu là kho mặc định khi nạp tài liệu
-os.environ["FILE_SEARCH_STORES"] = "fileSearchStores/x,fileSearchStores/y"
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
@@ -41,3 +39,13 @@ async def client():
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+async def add_store(name: str, enabled: bool = True) -> None:
+    """Thêm kho thẳng vào bảng (không gọi Google), cho các test cần sẵn kho."""
+    from app.db import SessionLocal
+    from app.models import Store
+
+    async with SessionLocal() as session:
+        session.add(Store(name=name, display_name=name.split("/")[-1], enabled=enabled))
+        await session.commit()

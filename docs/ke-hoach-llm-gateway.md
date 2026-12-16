@@ -86,7 +86,7 @@ flowchart TD
 
 ### 3.1. Lưu
 
-1. Một **File Search store** (một "thư mục" trên Google, tên `fileSearchStores/abc123`), tạo một lần ở bước 0, ghi vào `.env` (`FILE_SEARCH_STORES`, có thể nhiều kho cách nhau bằng dấu phẩy; chế độ Tài liệu tìm trong tất cả).
+1. Một hay nhiều **File Search store** (kho; một "thư mục" trên Google, tên `fileSearchStores/abc123`), tạo, đổi tên, bật/tắt, xóa trên **trang Tài liệu**; danh sách lưu ở bảng `stores`. Chế độ Tài liệu tìm trong mọi kho đang bật. Không cấu hình trong `.env`, tạo xong dùng được ngay.
 2. Tải tài liệu lên qua **trang Tài liệu** trên giao diện (khối api gọi google-genai).
 3. Google tự chia đoạn, tạo embedding (dạng số biểu diễn ý nghĩa để tìm theo nghĩa), lưu lại đến khi xóa.
 4. Sửa tài liệu = xóa bản cũ + tải bản mới.
@@ -153,7 +153,7 @@ Core gửi câu hỏi + tên store → Google tìm đoạn liên quan → model 
 |---|---|
 | Trang chat giống ChatGPT: thanh hội thoại, stream, Markdown, code, dừng, tạo lại, sao chép; giao diện sáng nền trắng | Đính kèm ảnh, file vào tin nhắn |
 | Chọn model + mức suy luận; chế độ Tài liệu / Chat tự do; công tắc Tìm web | Tự chọn model theo câu hỏi |
-| Trang Tài liệu: tải lên, danh sách, xóa; nhiều kho (`FILE_SEARCH_STORES`), chế độ Tài liệu tìm trong tất cả | Router chọn kho, nhiều doanh nghiệp |
+| Trang Tài liệu: tải lên, danh sách, xóa; tạo/đổi tên/bật tắt/xóa kho trên giao diện, chế độ Tài liệu tìm trong mọi kho đang bật | Router chọn kho, nhiều doanh nghiệp |
 | Không đăng nhập; chỉ mở trên máy mình (`127.0.0.1`) | Đăng nhập, tài khoản người dùng, phân quyền, khóa API cho hệ thống khác |
 | Hội thoại lưu Postgres, dùng chung một danh sách | Hội thoại riêng theo người dùng |
 | Lõi Rust với trait provider, cài Gemini | Provider OpenAI, Anthropic |
@@ -313,11 +313,12 @@ core/
   ],
   "model": "gemini-3.5-flash-lite",
   "thinking_level": "low",
-  "web_search": true
+  "web_search": true,
+  "stores": ["fileSearchStores/abc123"]
 }
 ```
 
-`model`, `thinking_level` để trống thì dùng mặc định. Không hợp lệ → HTTP 400 với `{"code", "message"}` (trước khi mở SSE).
+`model`, `thinking_level` để trống thì dùng mặc định. `stores`: các kho đang bật, api đọc từ bảng `stores` mỗi câu hỏi (core không giữ danh sách kho); chế độ docs mà danh sách rỗng → 400 với câu `no_store`. Không hợp lệ → HTTP 400 với `{"code", "message"}` (trước khi mở SSE).
 
 **Sự kiện SSE:**
 
@@ -468,8 +469,11 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 | `GET /api/conversations/{id}/messages` | Tin nhắn |
 | `POST /api/conversations/{id}/messages` | Gửi tin nhắn → **SSE** |
 | `GET /api/documents` | Danh sách tài liệu (mọi kho) |
-| `GET /api/documents/stores` | Danh sách kho trong `FILE_SEARCH_STORES` (tên, tên hiển thị lấy từ Google) |
-| `POST /api/documents` | Tải lên (multipart: `file`, `topic` tùy chọn, `store` tùy chọn; trống thì kho đầu tiên, kho lạ trả 400) |
+| `POST /api/documents` | Tải lên (multipart: `file`, `topic` tùy chọn, `store` tùy chọn; trống thì kho tạo đầu tiên, kho lạ hoặc chưa có kho trả 400) |
+| `GET /api/stores` | Danh sách kho kèm số tài liệu, `enabled` |
+| `POST /api/stores` | Tạo kho trên Google `{"display_name"}` (Google lỗi → 502) |
+| `PATCH /api/stores/{id}` | Đổi tên hiển thị, bật/tắt `{"display_name"?, "enabled"?}` |
+| `DELETE /api/stores/{id}` | Xóa kho trên Google (`force`, kèm tài liệu) và tài liệu của kho trong bảng |
 | `DELETE /api/documents/{id}` | Xóa khỏi kho và bảng |
 | `GET /api/health` | api, db, core còn sống |
 
@@ -477,7 +481,7 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 
 1. Lưu tin nhắn người dùng.
 2. Lấy `HISTORY_TURNS` lượt gần nhất có `status = done` (chỉ phần chữ).
-3. Gọi core `POST /answer` bằng httpx (stream).
+3. Gọi core `POST /answer` bằng httpx (stream), gửi kèm các kho đang bật.
 4. Gửi `start` `{"conversation_id", "user_message_id", "assistant_message_id"}`, rồi chuyển tiếp nguyên từng sự kiện của core.
 5. Hết luồng: lưu câu trả lời, nguồn, token, độ trễ, `status`:
    - `done`: xong bình thường;
@@ -491,6 +495,7 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 |---|---|
 | `conversations` | `id` (uuid), `title`, `created_at`, `updated_at` |
 | `messages` | `id`, `conversation_id`, `role` (`user`/`assistant`), `content`, `mode`, `model`, `thinking_level`, `source`, `files` (jsonb), `links` (jsonb), `search_suggestions`, `input_tokens`, `output_tokens`, `thought_tokens`, `latency_ms`, `status` (`done`/`stopped`/`error`), `error`, `created_at` |
+| `stores` | `id`, `name` (`fileSearchStores/...`, duy nhất), `display_name`, `enabled`, `created_at` |
 | `documents` | `id`, `display_name`, `topic`, `store`, `gemini_document_name`, `size_bytes`, `status` (`processing`/`ready`/`failed`), `created_at` |
 
 ### 8.5. Tải tài liệu lên
@@ -499,7 +504,8 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 2. Tác vụ nền: `client.file_search_stores.upload_to_file_search_store(file, file_search_store_name, config={display_name, mime_type, custom_metadata})` → chờ `operation.done` → lưu `operation.response.document_name` vào `gemini_document_name`, `status = ready` (lỗi thì `failed`). (Cách `files.upload` + `import_file` làm mất tên file trên store, đã thử ở bước 0.)
 3. Trang Tài liệu tự làm mới để thấy trạng thái.
 4. `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})` (đã xác nhận ở bước 0).
-5. Khi api khởi động, đồng bộ với mọi kho trong `FILE_SEARCH_STORES`: thêm tài liệu có trên kho mà bảng chưa có (ví dụ nạp ở bước 0); bỏ tài liệu `ready` không còn trên kho nào (xóa thẳng trên Google, hoặc kho bị bỏ khỏi cấu hình); tài liệu kẹt `processing` (api khởi động lại giữa chừng) chuyển `failed`.
+5. Khi api khởi động: bảng `stores` còn trống (lần đầu, hoặc nâng cấp từ bản dùng `FILE_SEARCH_STORES`) thì nhận mọi kho đã có trên Google của API key (`file_search_stores.list()`). Rồi đồng bộ tài liệu với mọi kho trong bảng: thêm tài liệu có trên kho mà bảng chưa có; bỏ tài liệu `ready` không còn trên kho nào (xóa thẳng trên Google); tài liệu kẹt `processing` (api khởi động lại giữa chừng) chuyển `failed`.
+6. Tạo/xóa kho: `file_search_stores.create(config={"display_name"})`, `file_search_stores.delete(name, config={"force": True})` (đã gọi thật khi thử nhiều kho, CLAUDE.md điểm 6.6).
 
 ---
 
