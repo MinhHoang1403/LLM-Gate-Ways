@@ -55,7 +55,7 @@ pub fn validate(cfg: &Config, req: AnswerRequest) -> Result<ValidRequest, ErrorD
     if message.chars().count() > max {
         return Err(invalid(format!("Tin nhắn dài quá {max} ký tự.")));
     }
-    if req.mode == Mode::Docs && cfg.file_search_store.is_none() {
+    if req.mode == Mode::Docs && cfg.file_search_stores.is_empty() {
         return Err(invalid(cfg.messages.no_store.clone()));
     }
 
@@ -257,10 +257,10 @@ pub fn run(
                 Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, true, &req.model)); return; }
             }
         } else {
-            // Chế độ docs. `validate` đã bảo đảm có store.
-            let store = cfg.file_search_store.clone().unwrap_or_default();
+            // Chế độ docs: tìm trong tất cả các kho. `validate` đã bảo đảm có ít nhất một kho.
+            let stores = cfg.file_search_stores.clone();
             yield status_event(&cfg.messages.status_docs);
-            let docs = match provider.complete(chat_request(&cfg.prompts.docs, Tool::FileSearch { store })).await {
+            let docs = match provider.complete(chat_request(&cfg.prompts.docs, Tool::FileSearch { stores })).await {
                 Ok(r) => r,
                 Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, false, &req.model)); return; }
             };
@@ -361,7 +361,7 @@ mod tests {
         config::load_with(
             Path::new(env!("CARGO_MANIFEST_DIR")),
             "key".into(),
-            store.map(String::from),
+            store.map(String::from).into_iter().collect(),
         )
         .unwrap()
     }
@@ -516,7 +516,7 @@ mod tests {
         assert_eq!(
             tools,
             vec![Tool::FileSearch {
-                store: "fileSearchStores/x".into()
+                stores: vec!["fileSearchStores/x".into()]
             }]
         );
     }

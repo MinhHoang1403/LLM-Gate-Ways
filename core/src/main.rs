@@ -59,8 +59,10 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    if config.file_search_store.is_none() {
-        tracing::warn!("chưa đặt FILE_SEARCH_STORE: chế độ Tài liệu sẽ báo lỗi");
+    if config.file_search_stores.is_empty() {
+        tracing::warn!("chưa đặt FILE_SEARCH_STORES: chế độ Tài liệu sẽ báo lỗi");
+    } else {
+        tracing::info!(stores = ?config.file_search_stores, "chế độ Tài liệu tìm trong các kho");
     }
 
     let provider = GeminiProvider::new(
@@ -175,7 +177,7 @@ mod tests {
         let config = config::load_with(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")),
             "key".into(),
-            None,
+            Vec::new(),
         )
         .unwrap();
         let provider = GeminiProvider::new(

@@ -1,5 +1,5 @@
 # Cấu hình lõi Rust. Mọi thứ hay phải chỉnh nằm ở đây, không viết cứng trong code.
-# Khóa bí mật (GEMINI_API_KEY, FILE_SEARCH_STORE) đọc từ biến môi trường, do Docker Compose truyền vào từ .env.
+# Khóa bí mật (GEMINI_API_KEY, FILE_SEARCH_STORES) đọc từ biến môi trường, do Docker Compose truyền vào từ .env.
 
 [server]
 port = 8080
@@ -47,7 +47,7 @@ overloaded = "Model {model} đang quá tải phía Google (503), đã tự thử
 timeout = "Model {model} không phản hồi sau thời gian chờ tối đa. Thường do model đang quá tải phía Google, hoặc mức suy luận cao làm câu trả lời lâu. Đổi model, hạ mức suy luận, hoặc thử lại sau."
 upstream = "Không kết nối được Gemini hoặc Gemini đang quá tải, thử lại sau."
 bad_request = "Gemini từ chối yêu cầu (400). Xem log của core để biết chi tiết."
-no_store = "Chưa cấu hình FILE_SEARCH_STORE trong .env nên chưa dùng được chế độ Tài liệu."
+no_store = "Chưa cấu hình FILE_SEARCH_STORES trong .env nên chưa dùng được chế độ Tài liệu."
 
 # Danh sách model cho phép. Khối api đọc danh sách này qua GET /models để hiện ô chọn trên giao diện.
 # label: tên hiển thị chính thức của Google (trường displayName của GET /v1beta/models), chủ dự án yêu cầu hiện rõ tên model.

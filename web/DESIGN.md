@@ -82,3 +82,9 @@ Không dùng:
 - Thanh bên thu gọn được bằng nút ở góc phải hàng logo; khi thu gọn hiện thanh trên có nút mở lại và nút Cuộc trò chuyện mới. Trạng thái lưu trong localStorage.
 - Tên model hiện đúng tên chính thức của Google (displayName), đặt trong `core/config.toml`.
 - Rãnh công tắc khi tắt `--switch-off` (≥ 3:1). Nút chỉ có icon dùng `title` thay Tooltip (Tooltip tự mở khi nhận focus).
+
+## Nhiều kho tài liệu (16/12/2026)
+
+- Trang Tài liệu: có từ hai kho (FILE_SEARCH_STORES) thì hiện ô **Kho** (Select của shadcn, rộng `sm:w-64`) cạnh ô Chủ đề, trước vùng thả tệp. Một kho thì không hiện gì thêm.
+- Tên kho hiện thành dòng phụ `text-xs text-muted-foreground` dưới tên tệp, không thành cột riêng: thêm cột làm bảng tràn (813 px trong khung 676 px khi thanh bên mở, màn 1024 px), và điện thoại vẫn thấy kho.
+

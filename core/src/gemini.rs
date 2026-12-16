@@ -159,8 +159,8 @@ pub fn build_body(req: &ChatRequest, stream: bool) -> Value {
     });
     match &req.tool {
         Tool::None => {}
-        Tool::FileSearch { store } => {
-            body["tools"] = json!([{"type": "file_search", "file_search_store_names": [store]}]);
+        Tool::FileSearch { stores } => {
+            body["tools"] = json!([{"type": "file_search", "file_search_store_names": stores}]);
         }
         Tool::GoogleSearch => body["tools"] = json!([{"type": "google_search"}]),
     }
@@ -385,7 +385,7 @@ mod tests {
     fn body_has_history_tool_and_config() {
         let body = build_body(
             &sample_request(Tool::FileSearch {
-                store: "fileSearchStores/x".into(),
+                stores: vec!["fileSearchStores/x".into(), "fileSearchStores/y".into()],
             }),
             false,
         );
@@ -393,8 +393,8 @@ mod tests {
         assert_eq!(body["input"][1]["type"], "model_output");
         assert_eq!(body["input"][2]["content"][0]["text"], "hỏi 2");
         assert_eq!(
-            body["tools"][0]["file_search_store_names"][0],
-            "fileSearchStores/x"
+            body["tools"][0]["file_search_store_names"],
+            json!(["fileSearchStores/x", "fileSearchStores/y"])
         );
         assert_eq!(body["generation_config"]["thinking_level"], "low");
         assert_eq!(body["store"], false);

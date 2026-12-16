@@ -32,15 +32,15 @@ Mở `.env` và điền:
 
 - `GEMINI_API_KEY`: API key của bạn.
 - `POSTGRES_PASSWORD`: một mật khẩu bất kỳ (chỉ dùng trong mạng nội bộ Docker).
-- `FILE_SEARCH_STORE`: tên store chứa tài liệu, dạng `fileSearchStores/...`.
+- `FILE_SEARCH_STORES`: các kho tài liệu dạng `fileSearchStores/...`, cách nhau bằng dấu phẩy. Chế độ Tài liệu tìm trong **tất cả** các kho cùng lúc (Gemini tự lấy đoạn liên quan ở kho nào cũng được). Kho đầu tiên là kho mặc định khi nạp tài liệu; có từ hai kho thì trang Tài liệu cho chọn kho.
 
 Nếu chưa có store, tạo một store bằng thư viện google-genai (theo https://ai.google.dev/gemini-api/docs/file-search). Chạy trong thư mục `api/`, thay `<API_KEY>` bằng key của bạn:
 
 ```powershell
-cd api; uv run python -c "from google import genai; c = genai.Client(api_key='<API_KEY>'); print(c.file_search_stores.create(config={'display_name': 'tai-lieu'}).name)"
+cd api; uv run python -c "from google import genai; c = genai.Client(api_key='<API_KEY>'); print(c.file_search_stores.create(config={'display_name': 'Tài liệu cửa hàng'}).name)"
 ```
 
-Chép tên in ra vào `FILE_SEARCH_STORE`. Chưa điền thì chế độ Chat tự do vẫn chạy; chế độ Tài liệu sẽ báo thiếu cấu hình.
+`display_name` là tên kho hiện trên trang Tài liệu. Chép tên in ra vào `FILE_SEARCH_STORES` (thêm kho thì nối sau dấu phẩy), rồi chạy `docker compose up -d core api` để nạp lại cấu hình. Chưa điền thì chế độ Chat tự do vẫn chạy; chế độ Tài liệu sẽ báo thiếu cấu hình.
 
 Những thứ hay chỉnh khác (không cần sửa code):
 

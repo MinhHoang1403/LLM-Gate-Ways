@@ -89,9 +89,17 @@ class DocumentOut(BaseModel):
     id: uuid.UUID
     display_name: str
     topic: str | None
+    store: str | None
     size_bytes: int
     status: Literal["processing", "ready", "failed"]
     created_at: datetime
+
+
+class StoreOut(BaseModel):
+    """Một kho tài liệu: tên trên Google và tên hiển thị (đặt lúc tạo kho)."""
+
+    name: str
+    display_name: str
 
 
 class HealthOut(BaseModel):

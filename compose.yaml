@@ -51,7 +51,7 @@ services:
     build: ./core
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-      FILE_SEARCH_STORE: ${FILE_SEARCH_STORE}
+      FILE_SEARCH_STORES: ${FILE_SEARCH_STORES}
     develop:
       watch:
         - action: rebuild

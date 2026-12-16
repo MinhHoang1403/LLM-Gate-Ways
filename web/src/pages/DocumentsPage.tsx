@@ -1,6 +1,8 @@
 /**
- * Trang Tài liệu (kế hoạch mục 9.2): kéo thả tải tệp lên File Search store, chọn chủ đề,
+ * Trang Tài liệu (kế hoạch mục 9.2): kéo thả tải tệp lên File Search, chọn chủ đề,
  * bảng tài liệu với trạng thái (đang nạp / sẵn sàng / lỗi), nút xóa.
+ * Có từ hai kho trở lên (FILE_SEARCH_STORES) thì hiện ô chọn kho khi nạp và tên kho dưới tên tệp;
+ * một kho thì giữ giao diện gọn như cũ.
  * Tệp đang nạp thì tự làm mới bảng mỗi 3 giây cho tới khi xong.
  */
 import { useRef, useState, type DragEvent } from 'react'
@@ -20,6 +22,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -29,9 +32,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { api, type DocumentItem, type DocumentStatus } from '@/lib/api'
+import { api, type DocumentItem, type DocumentStatus, type StoreItem } from '@/lib/api'
 import { formatBytes, formatDateTime } from '@/lib/format'
-import { DOCUMENTS_KEY } from '@/lib/queryKeys'
+import { DOCUMENTS_KEY, STORES_KEY } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
 
 /** Giới hạn của khối api (api/app/routers/documents.py) */
@@ -52,14 +55,23 @@ function StatusBadge({ status }: { status: DocumentStatus }) {
   )
 }
 
-function UploadZone() {
+/** Tên hiển thị của kho; kho không còn trong cấu hình thì hiện phần cuối tên trên Google. */
+function storeLabel(stores: StoreItem[], name: string | null): string {
+  if (!name) return '–'
+  return stores.find((s) => s.name === name)?.display_name ?? name.replace('fileSearchStores/', '')
+}
+
+function UploadZone({ stores }: { stores: StoreItem[] }) {
   const queryClient = useQueryClient()
   const inputRef = useRef<HTMLInputElement>(null)
   const [topic, setTopic] = useState('')
+  // null = kho đầu tiên (api tự chọn); chỉ cho chọn khi có từ hai kho
+  const [store, setStore] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  const chosenStore = store ?? stores[0]?.name ?? null
 
   const upload = useMutation({
-    mutationFn: (file: File) => api.uploadDocument(file, topic),
+    mutationFn: (file: File) => api.uploadDocument(file, topic, chosenStore),
     onSuccess: (doc) => {
       toast.success(`Đang nạp "${doc.display_name}". Thường mất dưới một phút.`)
       queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY })
@@ -86,18 +98,39 @@ function UploadZone() {
       <h2 id="upload-title" className="sr-only">
         Tải tài liệu lên
       </h2>
-      {/* Ô Chủ đề đặt trước vùng thả: tệp được tải lên ngay khi chọn, chủ đề phải nhập trước */}
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <label htmlFor="topic" className="text-sm font-medium">
-          Chủ đề <span className="font-normal text-muted-foreground">(tùy chọn)</span>
-        </label>
-        <Input
-          id="topic"
-          value={topic}
-          maxLength={100}
-          placeholder="Ví dụ: doi-tra"
-          onChange={(e) => setTopic(e.target.value)}
-        />
+      {/* Ô Kho và Chủ đề đặt trước vùng thả: tệp được tải lên ngay khi chọn nên phải chọn trước */}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {stores.length > 1 && (
+          <div className="flex flex-col gap-1.5 sm:w-64">
+            <label id="store-label" className="text-sm font-medium">
+              Kho
+            </label>
+            <Select value={chosenStore ?? undefined} onValueChange={setStore}>
+              <SelectTrigger aria-labelledby="store-label" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {stores.map((s) => (
+                  <SelectItem key={s.name} value={s.name}>
+                    {s.display_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="flex flex-col gap-1.5 sm:w-64">
+          <label htmlFor="topic" className="text-sm font-medium">
+            Chủ đề <span className="font-normal text-muted-foreground">(tùy chọn)</span>
+          </label>
+          <Input
+            id="topic"
+            value={topic}
+            maxLength={100}
+            placeholder="Ví dụ: doi-tra"
+            onChange={(e) => setTopic(e.target.value)}
+          />
+        </div>
       </div>
       <div
         onDragOver={(e) => {
@@ -137,7 +170,8 @@ function UploadZone() {
   )
 }
 
-function DocumentsTable({ documents }: { documents: DocumentItem[] }) {
+function DocumentsTable({ documents, stores }: { documents: DocumentItem[]; stores: StoreItem[] }) {
+  const showStore = stores.length > 1
   const queryClient = useQueryClient()
   const [deleting, setDeleting] = useState<DocumentItem | null>(null)
   const remove = useMutation({
@@ -166,8 +200,16 @@ function DocumentsTable({ documents }: { documents: DocumentItem[] }) {
           <TableBody>
             {documents.map((doc) => (
               <TableRow key={doc.id}>
-                <TableCell className="pl-4 font-medium whitespace-normal [overflow-wrap:anywhere] sm:max-w-72 sm:truncate sm:whitespace-nowrap" title={doc.display_name}>
-                  {doc.display_name}
+                {/* Tên kho là dòng phụ dưới tên tệp, không thành cột riêng: thêm cột làm bảng tràn
+                    khi thanh bên đang mở, và điện thoại vẫn thấy được tài liệu ở kho nào */}
+                <TableCell className="pl-4 whitespace-normal sm:max-w-72" title={doc.display_name}>
+                  <span className="block font-medium [overflow-wrap:anywhere] sm:truncate">{doc.display_name}</span>
+                  {showStore && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      <span className="sr-only">Kho: </span>
+                      {storeLabel(stores, doc.store)}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground sm:table-cell">{doc.topic ?? '–'}</TableCell>
                 <TableCell className="tabular hidden text-right text-muted-foreground sm:table-cell">
@@ -199,7 +241,7 @@ function DocumentsTable({ documents }: { documents: DocumentItem[] }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Xóa tài liệu?</AlertDialogTitle>
             <AlertDialogDescription>
-              "{deleting?.display_name}" sẽ bị xóa khỏi File Search store. Chế độ Tài liệu sẽ không
+              "{deleting?.display_name}" sẽ bị xóa khỏi kho trên File Search. Chế độ Tài liệu sẽ không
               còn trả lời từ tệp này.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -218,7 +260,7 @@ function DocumentsTable({ documents }: { documents: DocumentItem[] }) {
   )
 }
 
-function DocumentsSection() {
+function DocumentsSection({ stores }: { stores: StoreItem[] }) {
   const documents = useQuery({
     queryKey: DOCUMENTS_KEY,
     queryFn: api.documents,
@@ -255,26 +297,29 @@ function DocumentsSection() {
       </div>
     )
   }
-  return <DocumentsTable documents={documents.data} />
+  return <DocumentsTable documents={documents.data} stores={stores} />
 }
 
 export function DocumentsPage() {
+  // Danh sách kho ít đổi: lỗi hay đang tải thì coi như một kho (giao diện gọn như cũ)
+  const stores = useQuery({ queryKey: STORES_KEY, queryFn: api.stores, staleTime: 5 * 60_000 })
+  const storeList = stores.data ?? []
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-10 px-4 py-10 sm:px-8">
         <header className="flex flex-col gap-2">
           <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">Tài liệu</h1>
           <p className="max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Tệp được lưu trên File Search của Google. Chế độ Tài liệu chỉ trả lời từ các tệp đã sẵn
-            sàng và ghi rõ tên tệp làm nguồn.
+            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong tất cả các kho, chỉ
+            trả lời từ các tệp đã sẵn sàng và ghi rõ tên tệp làm nguồn.
           </p>
         </header>
-        <UploadZone />
+        <UploadZone stores={storeList} />
         <section aria-labelledby="list-title" className="flex flex-col gap-3">
           <h2 id="list-title" className="text-base font-semibold">
             Đã nạp
           </h2>
-          <DocumentsSection />
+          <DocumentsSection stores={storeList} />
         </section>
       </div>
     </div>
