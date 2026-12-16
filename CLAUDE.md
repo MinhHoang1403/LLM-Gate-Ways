@@ -10,7 +10,7 @@
 
 Trang chat giống ChatGPT/Claude/Gemini, người dùng chọn model và mức suy luận của Gemini, hỏi theo hai chế độ:
 
-- **Tài liệu:** Gemini tự tìm trong tài liệu lưu trên **các File Search store của Google** (tìm trong tất cả các kho cùng lúc), trả lời kèm nguồn; không có thì tìm web (nếu bật) hoặc báo không có thông tin.
+- **Tài liệu:** Gemini tự tìm trong tài liệu lưu trên **các File Search store của Google** (tìm trong mọi kho đang bật cùng lúc; người dùng tự tạo kho, nạp tài liệu trên trang Tài liệu), trả lời kèm nguồn; không có thì tìm web (nếu bật) hoặc báo không có thông tin.
 - **Chat tự do:** chat thẳng với Gemini, có thể bật tìm web.
 
 Kết nối Gemini bằng **API key** (không dùng cookie gemini.google.com, không dùng Gems).
@@ -70,7 +70,8 @@ Nơi để những thứ hay phải chỉnh (không viết cứng trong code):
 
 - Prompt: `core/prompts/*.md`, `eval/prompts/judge.md`
 - Model, mức suy luận, bật/tắt tìm web, từ khóa cấm, tên trợ lý: `core/config.toml`
-- Khóa bí mật (Gemini API key, mật khẩu Postgres), danh sách kho `FILE_SEARCH_STORES`, số lượt lịch sử: `.env` (mẫu `.env.example`)
+- Khóa bí mật (Gemini API key, mật khẩu Postgres), số lượt lịch sử: `.env` (mẫu `.env.example`)
+- Kho tài liệu: tạo, bật/tắt, xóa trên trang Tài liệu (bảng `stores`), không cấu hình trong `.env`
 
 ## Làm giao diện (khối web)
 
@@ -125,6 +126,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ✅ | `docker compose up --build` chạy đủ 4 khối; migration Postgres tự chạy; thử trên trình duyệt: hỏi tài liệu, chặn, cuộc mới; ngắt giữa chừng lưu `stopped`; key không có trong file giao diện |
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ✅ | Kết quả: tài liệu 96%, hỏi tiếp 100%, ngoài tài liệu 100%, bị chặn 100% (đều đạt ngưỡng). Không cần chỉnh prompt hay tài liệu |
 | – | Sau MVP: báo lỗi Gemini theo nguyên nhân, nhiều kho tài liệu, rà soát toàn hệ thống | ✅ | core 28 test, api 24 test; tsc, eslint, clippy, ruff sạch; thử thật trên trình duyệt. Chi tiết ở Nhật ký |
+| – | Quản lý kho trên giao diện (phần 1 của hướng nhúng vào website) | ✅ | core 27 test, api 29 test; thử thật: tạo kho, nạp, hỏi, tắt, đổi tên, xóa. Phần 2–4 (đăng nhập, widget, máy chủ) chưa làm |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -196,4 +198,11 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Tài liệu: kế hoạch (phạm vi, mã lỗi 7.3–7.4, route 8.3, bảng 8.4, đồng bộ 8.5), README (nhiều kho, dữ liệu lưu ở đâu, bản dự phòng Docker), CLAUDE.md.
   - Docker: bản đang chạy gắn nhãn `fallback`, build bản mới làm `latest`; mỗi khối còn đúng 2 image. Không đụng image và build cache của dự án khác.
   - Còn lại: file JS của web 1,47 MB (Vite cảnh báo trên 500 KB), chưa chia nhỏ vì chạy trên máy (`127.0.0.1`), tải gần như tức thì.
-
+- **16/12/2026** · Quản lý kho trên giao diện (chủ dự án muốn người không phải lập trình viên tự tạo kho, nạp tài liệu rồi hỏi, không sửa `.env` hay khởi động lại):
+  - Đề xuất 4 phần cho mục tiêu nhúng vào website bán hàng: (1) quản lý kho trên giao diện, (2) đăng nhập và phân vai, (3) widget nhúng + kho cho khách / nội bộ + giới hạn tốc độ, (4) máy chủ thật, HTTPS, gói Gemini trả phí. Chủ dự án chọn làm phần 1 trước.
+  - Bỏ `FILE_SEARCH_STORES` (khỏi `.env`, `.env.example`, `compose.yaml`). Kho lưu bảng `stores` (migration `30786519eb2b`); route `/api/stores` (tạo trên Google, đổi tên, bật/tắt, xóa kèm tài liệu); bỏ `GET /api/documents/stores`.
+  - core không giữ danh sách kho: `POST /answer` nhận `stores` (api gửi các kho đang bật mỗi câu hỏi), nên tạo hay tắt kho có hiệu lực ngay. Câu `no_store` hướng người dùng vào trang Tài liệu.
+  - Nâng cấp: bảng `stores` trống thì lúc khởi động api nhận mọi kho đã có trên Google của API key (đã chạy: nhận kho `thoi-trang-may` cùng 6 tài liệu).
+  - web: mục Kho tài liệu (`components/documents/StoreManager.tsx`); chưa có kho thì ẩn vùng tải tệp.
+  - Lỗi đã sửa khi thử: chọn Đổi tên thì ô nhập không nhận con trỏ vì menu Radix trả con trỏ về nút `…` (nút vẫn còn); chặn bằng `onCloseAutoFocus` và tự đặt con trỏ. Lưu ý khi thử: khung trình duyệt chạy nền chỉ chạy xong hiệu ứng đóng menu khi chụp màn hình, kiểm bằng script ngay sau đó dễ báo sai; bấm theo tọa độ trong khung bị co dễ trượt, nên bấm theo tham chiếu phần tử.
+  - Thử thật: tạo kho "Nội bộ nhân viên (thử)", nạp sổ tay nhân viên giả lập, hỏi "bao nhiêu ngày phép" trả lời đúng file ngay; tắt kho thì báo không có; đổi tên; xóa qua hộp xác nhận (Google chỉ còn kho `thoi-trang-may`); kho chính vẫn trả lời đúng; điện thoại không tràn.

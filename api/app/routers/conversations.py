@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db import SessionDep, SessionLocal
 from app.models import Conversation, Message
+from app.routers.stores import enabled_store_names
 from app.schemas import (
     ConversationCreate,
     ConversationOut,
@@ -290,6 +291,7 @@ async def send_message(
         user_msg, history = await prepare_turn(
             session, conversation_id, body, settings.history_turns
         )
+        stores = await enabled_store_names(session)
         await session.commit()
 
     assistant_id = uuid.uuid4()
@@ -304,6 +306,8 @@ async def send_message(
 
     payload = {
         "mode": body.mode,
+        # Kho đang bật trên trang Tài liệu: tạo hay tắt kho có hiệu lực ngay ở câu hỏi sau
+        "stores": stores,
         "message": user_msg.content,
         "history": history,
         "model": body.model,

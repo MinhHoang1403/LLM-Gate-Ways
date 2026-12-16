@@ -1,8 +1,8 @@
 """Route quản lý tài liệu trên các kho File Search.
 
 GET    /api/documents        danh sách tài liệu (của mọi kho)
-GET    /api/documents/stores danh sách kho (tên trên Google, tên hiển thị)
 POST   /api/documents        tải tài liệu lên (multipart: file, topic tùy chọn, store tùy chọn)
+Kho do routers/stores.py quản lý.
 DELETE /api/documents/{id}   xóa tài liệu khỏi store và khỏi bảng
 
 Tải lên (kế hoạch mục 8.5): ghi bảng với status = processing, trả ngay;
@@ -24,10 +24,9 @@ from fastapi import (
 )
 from sqlalchemy import select
 
-from app.config import get_settings
 from app.db import SessionDep, SessionLocal
-from app.models import Document
-from app.schemas import DocumentOut, StoreOut
+from app.models import Document, Store
+from app.schemas import DocumentOut
 from app.services import file_search
 
 logger = logging.getLogger(__name__)
@@ -44,24 +43,18 @@ async def list_documents(session: SessionDep):
     return result.all()
 
 
-@router.get("/stores", response_model=list[StoreOut])
-async def list_stores():
-    """Các kho trong FILE_SEARCH_STORES, để trang Tài liệu cho chọn kho khi nạp."""
-    if not get_settings().stores:
-        return []
-    return await file_search.list_stores()
-
-
-def resolve_store(store: str | None) -> str:
-    """Kho để nạp tài liệu: kho người dùng chọn (phải có trong cấu hình) hoặc kho đầu tiên."""
-    configured = get_settings().stores
-    if not configured:
-        raise HTTPException(status_code=400, detail="Chưa cấu hình FILE_SEARCH_STORES trong .env.")
-    if not store:
-        return configured[0]
-    if store not in configured:
-        raise HTTPException(status_code=400, detail="Kho tài liệu không có trong cấu hình.")
-    return store
+async def resolve_store(session, store: str | None) -> str:
+    """Kho để nạp: kho người dùng chọn (phải có trong bảng stores) hoặc kho tạo đầu tiên."""
+    if store:
+        if await session.scalar(select(Store.name).where(Store.name == store)) is None:
+            raise HTTPException(status_code=400, detail="Không tìm thấy kho đã chọn.")
+        return store
+    first = await session.scalar(select(Store.name).order_by(Store.created_at).limit(1))
+    if first is None:
+        raise HTTPException(
+            status_code=400, detail="Chưa có kho nào. Tạo kho trước rồi nạp tài liệu."
+        )
+    return first
 
 
 @router.post("", response_model=DocumentOut, status_code=202)
@@ -72,7 +65,7 @@ async def upload_document(
     topic: Annotated[str | None, Form()] = None,
     store: Annotated[str | None, Form()] = None,
 ):
-    target = resolve_store(store)
+    target = await resolve_store(session, store)
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="File trống.")
@@ -127,15 +120,23 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep):
 
 
 async def sync_with_store() -> None:
-    """Chạy khi khởi động, để bảng documents khớp với các kho đang cấu hình:
+    """Chạy khi khởi động, để bảng stores và documents khớp với Google:
+    - bảng stores còn trống (lần đầu, hoặc nâng cấp từ bản dùng FILE_SEARCH_STORES trong .env):
+      nhận mọi kho đã có trên Google của API key;
     - thêm tài liệu có trên kho mà bảng chưa có (ví dụ nạp ở bước 0);
-    - bỏ tài liệu đã sẵn sàng mà không còn trên kho nào (xóa trực tiếp trên Google, hoặc kho
-      bị bỏ khỏi FILE_SEARCH_STORES), để trang Tài liệu không báo "Sẵn sàng" cho tệp không
-      còn được tìm;
+    - bỏ tài liệu đã sẵn sàng mà không còn trên kho nào (xóa thẳng trên Google), để trang
+      Tài liệu không báo "Sẵn sàng" cho tệp không còn được tìm;
     - ghi kho cho tài liệu cũ chưa có (trước khi có nhiều kho);
     - đánh dấu failed các tài liệu kẹt ở processing do api khởi động lại giữa chừng.
-    Đọc kho lỗi thì `list_documents` báo lỗi và không đổi gì (không xóa nhầm)."""
-    store_docs = await file_search.list_documents()
+    Đọc Google lỗi thì báo lỗi và không đổi gì (không xóa nhầm)."""
+    async with SessionLocal() as session:
+        if await session.scalar(select(Store.id).limit(1)) is None:
+            for name, display_name in await file_search.list_project_stores():
+                logger.info("nhận kho đã có trên Google: %s", display_name)
+                session.add(Store(name=name, display_name=display_name))
+            await session.commit()
+        store_names = list((await session.scalars(select(Store.name))).all())
+    store_docs = await file_search.list_documents(store_names)
     found = {d.name for d in store_docs}
     async with SessionLocal() as session:
         gone = await session.scalars(

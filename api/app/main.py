@@ -1,7 +1,7 @@
 """Điểm khởi động FastAPI.
 
 Việc của file này: tạo ứng dụng FastAPI, gắn các router trong app/routers/,
-và khi khởi động thì đồng bộ bảng documents với File Search store.
+và khi khởi động thì đồng bộ bảng stores, documents với File Search trên Google.
 Route theo docs/ke-hoach-llm-gateway.md mục 8.3. Bảng được tạo bằng Alembic
 (`alembic upgrade head` chạy trước uvicorn, xem api/Dockerfile).
 """
@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.routers import conversations, documents, meta
+from app.routers import conversations, documents, meta, stores
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -31,4 +31,5 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="LLM Gateway API", lifespan=lifespan)
 app.include_router(conversations.router)
 app.include_router(documents.router)
+app.include_router(stores.router)
 app.include_router(meta.router)

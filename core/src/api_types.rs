@@ -50,6 +50,11 @@ pub struct AnswerRequest {
     /// Trống thì dùng mức mặc định (hoặc mức đầu tiên model hỗ trợ).
     #[serde(default)]
     pub thinking_level: Option<String>,
+    /// Các kho tài liệu (`fileSearchStores/...`) để tìm ở chế độ docs. Khối api gửi các kho
+    /// đang bật trong bảng `stores`, nên tạo hay tắt kho trên giao diện có hiệu lực ngay,
+    /// không phải sửa cấu hình hay khởi động lại lõi.
+    #[serde(default)]
+    pub stores: Vec<String>,
     /// Mặc định bật (rules.md 3.1).
     #[serde(default = "default_true")]
     pub web_search: bool,

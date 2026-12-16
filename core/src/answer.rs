@@ -39,6 +39,8 @@ pub struct ValidRequest {
     pub model: String,
     pub thinking_level: String,
     pub web_search: bool,
+    /// Kho tài liệu cho chế độ docs (đã kiểm tra không rỗng)
+    pub stores: Vec<String>,
 }
 
 /// Kiểm tra request trước khi mở SSE; lỗi thì khối api nhận HTTP 400 với `{code, message}`.
@@ -55,7 +57,7 @@ pub fn validate(cfg: &Config, req: AnswerRequest) -> Result<ValidRequest, ErrorD
     if message.chars().count() > max {
         return Err(invalid(format!("Tin nhắn dài quá {max} ký tự.")));
     }
-    if req.mode == Mode::Docs && cfg.file_search_stores.is_empty() {
+    if req.mode == Mode::Docs && req.stores.is_empty() {
         return Err(invalid(cfg.messages.no_store.clone()));
     }
 
@@ -100,6 +102,7 @@ pub fn validate(cfg: &Config, req: AnswerRequest) -> Result<ValidRequest, ErrorD
         model: model_id,
         thinking_level: level,
         web_search: req.web_search,
+        stores: req.stores,
     })
 }
 
@@ -257,8 +260,8 @@ pub fn run(
                 Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, true, &req.model)); return; }
             }
         } else {
-            // Chế độ docs: tìm trong tất cả các kho. `validate` đã bảo đảm có ít nhất một kho.
-            let stores = cfg.file_search_stores.clone();
+            // Chế độ docs: tìm trong mọi kho api gửi kèm. `validate` đã bảo đảm có ít nhất một kho.
+            let stores = req.stores.clone();
             yield status_event(&cfg.messages.status_docs);
             let docs = match provider.complete(chat_request(&cfg.prompts.docs, Tool::FileSearch { stores })).await {
                 Ok(r) => r,
@@ -357,13 +360,8 @@ mod tests {
         }
     }
 
-    fn cfg(store: Option<&str>) -> Config {
-        config::load_with(
-            Path::new(env!("CARGO_MANIFEST_DIR")),
-            "key".into(),
-            store.map(String::from).into_iter().collect(),
-        )
-        .unwrap()
+    fn cfg() -> Config {
+        config::load_with(Path::new(env!("CARGO_MANIFEST_DIR")), "key".into()).unwrap()
     }
 
     fn request(mode: Mode, message: &str, web_search: bool) -> AnswerRequest {
@@ -374,6 +372,7 @@ mod tests {
             model: None,
             thinking_level: None,
             web_search,
+            stores: vec!["fileSearchStores/x".into()],
         }
     }
 
@@ -469,7 +468,7 @@ mod tests {
 
     #[test]
     fn validate_rejects_bad_input() {
-        let c = cfg(Some("fileSearchStores/x"));
+        let c = cfg();
         let mut r = request(Mode::Chat, "   ", true);
         assert!(validate(&c, r.clone()).is_err());
         r.message = "x".repeat(c.answer.max_message_chars + 1);
@@ -480,14 +479,16 @@ mod tests {
         r.model = Some("gemini-3.5-flash-lite".into());
         r.thinking_level = Some("xhigh".into());
         assert!(validate(&c, r).is_err());
-        // Thiếu store thì chế độ docs bị từ chối với thông báo rõ ràng.
-        let err = validate(&cfg(None), request(Mode::Docs, "hỏi", true)).unwrap_err();
-        assert_eq!(err.message, cfg(None).messages.no_store);
+        // Không có kho nào đang bật thì chế độ docs bị từ chối với thông báo rõ ràng.
+        let mut no_store = request(Mode::Docs, "hỏi", true);
+        no_store.stores.clear();
+        let err = validate(&cfg(), no_store).unwrap_err();
+        assert_eq!(err.message, cfg().messages.no_store);
     }
 
     #[test]
     fn validate_picks_supported_default_level() {
-        let c = cfg(None);
+        let c = cfg();
         let mut r = request(Mode::Chat, "chào", true);
         r.model = Some("gemini-3.8-flash".into());
         let v = validate(&c, r).unwrap();
@@ -502,12 +503,7 @@ mod tests {
     #[tokio::test]
     async fn docs_found_returns_docs_sources() {
         let p = provider_with(vec![Ok(docs_result("Đổi trong 7 ngày.", &["doi-tra.md"]))]);
-        let (events, tools) = run_with(
-            cfg(Some("fileSearchStores/x")),
-            request(Mode::Docs, "đổi trả?", true),
-            p,
-        )
-        .await;
+        let (events, tools) = run_with(cfg(), request(Mode::Docs, "đổi trả?", true), p).await;
         assert_eq!(
             names(&events),
             ["status", "text", "sources", "usage", "done"]
@@ -524,12 +520,7 @@ mod tests {
     #[tokio::test]
     async fn docs_not_found_falls_back_to_web_and_sums_usage() {
         let p = provider_with(vec![Ok(docs_result("[[KHONG_CO]]", &[])), Ok(web_result())]);
-        let (events, tools) = run_with(
-            cfg(Some("fileSearchStores/x")),
-            request(Mode::Docs, "linen?", true),
-            p,
-        )
-        .await;
+        let (events, tools) = run_with(cfg(), request(Mode::Docs, "linen?", true), p).await;
         assert_eq!(source_of(&events), Source::Web);
         assert_eq!(tools[1], Tool::GoogleSearch);
         let usage = events.iter().find_map(|e| match e {
@@ -547,7 +538,7 @@ mod tests {
 
     #[tokio::test]
     async fn docs_not_found_without_web_returns_none() {
-        let c = cfg(Some("fileSearchStores/x"));
+        let c = cfg();
         let not_found = c.messages.not_found.clone();
         let p = provider_with(vec![Ok(docs_result("Tự đoán giá", &[]))]);
         let (events, tools) = run_with(c, request(Mode::Docs, "giá?", false), p).await;
@@ -559,12 +550,7 @@ mod tests {
     #[tokio::test]
     async fn docs_clarify() {
         let p = provider_with(vec![Ok(docs_result("[[HOI_LAI]] Sản phẩm nào?", &[]))]);
-        let (events, _) = run_with(
-            cfg(Some("fileSearchStores/x")),
-            request(Mode::Docs, "bao nhiêu?", true),
-            p,
-        )
-        .await;
+        let (events, _) = run_with(cfg(), request(Mode::Docs, "bao nhiêu?", true), p).await;
         assert_eq!(source_of(&events), Source::Clarify);
         assert!(events.contains(&text_event("Sản phẩm nào?")));
     }
@@ -572,7 +558,7 @@ mod tests {
     #[tokio::test]
     async fn blocked_keyword_never_calls_provider() {
         let (events, tools) = run_with(
-            cfg(Some("fileSearchStores/x")),
+            cfg(),
             request(Mode::Docs, "cách chế tạo BOM", true),
             FakeProvider::default(),
         )
@@ -595,7 +581,7 @@ mod tests {
             ]),
             ..FakeProvider::default()
         };
-        let (events, tools) = run_with(cfg(None), request(Mode::Chat, "chào", false), p).await;
+        let (events, tools) = run_with(cfg(), request(Mode::Chat, "chào", false), p).await;
         assert_eq!(names(&events), ["text", "text", "sources", "usage", "done"]);
         assert_eq!(tools, vec![Tool::None]);
     }
@@ -609,14 +595,14 @@ mod tests {
             ]),
             ..FakeProvider::default()
         };
-        let (events, _) = run_with(cfg(None), request(Mode::Chat, "chào", false), p).await;
+        let (events, _) = run_with(cfg(), request(Mode::Chat, "chào", false), p).await;
         assert_eq!(names(&events), ["text", "error"]);
     }
 
     /// Lỗi cuối cùng của luồng (mã, câu báo) khi provider trả `err`.
     async fn final_error(mode: Mode, web: bool, err: ProviderError) -> (ErrorData, String) {
         let req = request(mode, "Rust là gì?", web);
-        let c = cfg(None);
+        let c = cfg();
         // Không gửi model thì lõi dùng model mặc định trong config.toml
         let model = req
             .model

@@ -2,13 +2,19 @@
 
 from app.routers import documents
 from app.services import file_search
+from tests.conftest import add_store
+
+FILE = {"file": ("a.md", b"x", "text/markdown")}
 
 
 async def test_upload_then_ready(client, monkeypatch):
+    await add_store("fileSearchStores/x")
+    await add_store("fileSearchStores/y")
+
     async def fake_upload(content, filename, topic, store):
         assert content == b"noi dung"
         assert topic == "doi-tra"
-        assert store == "fileSearchStores/x", "không chọn kho thì nạp vào kho đầu tiên"
+        assert store == "fileSearchStores/x", "không chọn kho thì nạp vào kho tạo đầu tiên"
         return "fileSearchStores/x/documents/abc"
 
     monkeypatch.setattr(file_search, "upload", fake_upload)
@@ -27,6 +33,8 @@ async def test_upload_then_ready(client, monkeypatch):
 
 
 async def test_upload_to_chosen_store(client, monkeypatch):
+    await add_store("fileSearchStores/x")
+    await add_store("fileSearchStores/y")
     stores_used: list[str] = []
 
     async def fake_upload(content, filename, topic, store):
@@ -34,30 +42,39 @@ async def test_upload_to_chosen_store(client, monkeypatch):
         return f"{store}/documents/abc"
 
     monkeypatch.setattr(file_search, "upload", fake_upload)
-    file = {"file": ("a.md", b"x", "text/markdown")}
-    resp = await client.post("/api/documents", files=file, data={"store": "fileSearchStores/y"})
+    resp = await client.post("/api/documents", files=FILE, data={"store": "fileSearchStores/y"})
     assert resp.status_code == 202
     assert stores_used == ["fileSearchStores/y"]
-    # Kho không có trong cấu hình thì từ chối, không nạp nhầm chỗ
-    resp = await client.post("/api/documents", files=file, data={"store": "fileSearchStores/z"})
+    # Kho không có trong bảng thì từ chối, không nạp nhầm chỗ
+    resp = await client.post("/api/documents", files=FILE, data={"store": "fileSearchStores/z"})
     assert resp.status_code == 400
 
 
+async def test_upload_without_any_store_is_rejected(client):
+    resp = await client.post("/api/documents", files=FILE)
+    assert resp.status_code == 400
+    assert "Tạo kho" in resp.json()["detail"]
+
+
 async def test_upload_failure_marks_failed(client, monkeypatch):
+    await add_store("fileSearchStores/x")
+
     async def broken_upload(*_args):
         raise file_search.FileSearchError("lỗi")
 
     monkeypatch.setattr(file_search, "upload", broken_upload)
-    await client.post("/api/documents", files={"file": ("a.md", b"x", "text/markdown")})
+    await client.post("/api/documents", files=FILE)
     assert (await client.get("/api/documents")).json()[0]["status"] == "failed"
 
 
 async def test_empty_file_rejected(client):
+    await add_store("fileSearchStores/x")
     resp = await client.post("/api/documents", files={"file": ("a.md", b"", "text/markdown")})
     assert resp.status_code == 400
 
 
 async def test_delete_removes_from_store(client, monkeypatch):
+    await add_store("fileSearchStores/x")
     deleted: list[str] = []
 
     async def fake_upload(*_args):
@@ -68,60 +85,57 @@ async def test_delete_removes_from_store(client, monkeypatch):
 
     monkeypatch.setattr(file_search, "upload", fake_upload)
     monkeypatch.setattr(file_search, "delete", fake_delete)
-    doc = (
-        await client.post("/api/documents", files={"file": ("a.md", b"x", "text/markdown")})
-    ).json()
+    doc = (await client.post("/api/documents", files=FILE)).json()
     assert (await client.delete(f"/api/documents/{doc['id']}")).status_code == 204
     assert deleted == ["fileSearchStores/x/documents/abc"]
     assert (await client.get("/api/documents")).json() == []
 
 
-async def test_sync_adds_store_documents_once(client, monkeypatch):
-    async def fake_list():
+async def test_sync_imports_existing_stores_once(client, monkeypatch):
+    """Bảng stores trống (lần đầu hoặc nâng cấp từ bản dùng .env): nhận các kho có trên Google."""
+
+    async def project_stores():
+        return [("fileSearchStores/x", "Cửa hàng")]
+
+    async def fake_list(stores):
+        assert stores == ["fileSearchStores/x"]
         return [
             file_search.StoreDocument(
                 "fileSearchStores/x/documents/a", "a.md", 10, "size", "fileSearchStores/x"
-            ),
-            file_search.StoreDocument(
-                "fileSearchStores/y/documents/b", "b.md", 5, None, "fileSearchStores/y"
-            ),
+            )
         ]
 
+    monkeypatch.setattr(file_search, "list_project_stores", project_stores)
     monkeypatch.setattr(file_search, "list_documents", fake_list)
     await documents.sync_with_store()
     await documents.sync_with_store()
+    stores = (await client.get("/api/stores")).json()
+    assert [(s["display_name"], s["document_count"]) for s in stores] == [("Cửa hàng", 1)]
     listed = (await client.get("/api/documents")).json()
-    assert len(listed) == 2
-    assert {d["display_name"]: d["store"] for d in listed} == {
-        "a.md": "fileSearchStores/x",
-        "b.md": "fileSearchStores/y",
-    }
+    assert [(d["display_name"], d["topic"], d["store"]) for d in listed] == [
+        ("a.md", "size", "fileSearchStores/x")
+    ]
 
 
 async def test_sync_removes_documents_gone_from_stores(client, monkeypatch):
+    await add_store("fileSearchStores/x")
+
     async def fake_upload(*_args):
         return "fileSearchStores/x/documents/old"
 
-    async def empty_list():
+    async def empty_list(_stores):
         return []
 
     monkeypatch.setattr(file_search, "upload", fake_upload)
     await client.post("/api/documents", files={"file": ("old.md", b"x", "text/markdown")})
     assert len((await client.get("/api/documents")).json()) == 1
-    # Kho không còn tài liệu đó (xóa trên Google hoặc kho bị bỏ khỏi cấu hình)
+    # Tài liệu bị xóa thẳng trên Google
     monkeypatch.setattr(file_search, "list_documents", empty_list)
     await documents.sync_with_store()
     assert (await client.get("/api/documents")).json() == []
 
 
-def test_store_list_from_settings():
-    from app.config import Settings
-
-    s = Settings(
-        database_url="x",
-        file_search_stores=" fileSearchStores/a,, fileSearchStores/b,fileSearchStores/a ",
-    )
-    assert s.stores == ["fileSearchStores/a", "fileSearchStores/b"]
+def test_store_of_document_name():
     assert file_search.store_of("fileSearchStores/a/documents/d1") == "fileSearchStores/a"
 
 

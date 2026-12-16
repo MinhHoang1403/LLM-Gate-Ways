@@ -72,10 +72,14 @@ export type DocumentItem = {
   created_at: string
 }
 
-/** Một kho tài liệu (api/app/schemas.py, StoreOut) */
+/** Một kho tài liệu (api/app/schemas.py, StoreOut). `enabled`: chế độ Tài liệu có tìm trong kho này. */
 export type StoreItem = {
+  id: string
   name: string
   display_name: string
+  enabled: boolean
+  document_count: number
+  created_at: string
 }
 
 export type SendMessageBody = {
@@ -157,8 +161,13 @@ export const api = {
   messages: (id: string) => request<Message[]>(`/api/conversations/${id}/messages`),
 
   documents: () => request<DocumentItem[]>('/api/documents'),
-  stores: () => request<StoreItem[]>('/api/documents/stores'),
-  /** `store` trống thì api nạp vào kho đầu tiên trong cấu hình */
+  stores: () => request<StoreItem[]>('/api/stores'),
+  createStore: (displayName: string) =>
+    request<StoreItem>('/api/stores', { method: 'POST', ...json({ display_name: displayName }) }),
+  updateStore: (id: string, body: { display_name?: string; enabled?: boolean }) =>
+    request<StoreItem>(`/api/stores/${id}`, { method: 'PATCH', ...json(body) }),
+  deleteStore: (id: string) => request<void>(`/api/stores/${id}`, { method: 'DELETE' }),
+  /** `store` trống thì api nạp vào kho tạo đầu tiên */
   uploadDocument: (file: File, topic: string, store: string | null) => {
     const form = new FormData()
     form.append('file', file)

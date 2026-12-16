@@ -96,10 +96,25 @@ class DocumentOut(BaseModel):
 
 
 class StoreOut(BaseModel):
-    """Một kho tài liệu: tên trên Google và tên hiển thị (đặt lúc tạo kho)."""
+    """Một kho tài liệu. `enabled`: chế độ Tài liệu có tìm trong kho này không."""
 
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
     name: str
     display_name: str
+    enabled: bool
+    document_count: int = 0
+    created_at: datetime
+
+
+class StoreCreate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=100)
+
+
+class StoreUpdate(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    enabled: bool | None = None
 
 
 class HealthOut(BaseModel):

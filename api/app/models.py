@@ -1,6 +1,6 @@
 """Các bảng trong PostgreSQL (SQLAlchemy ORM).
 
-Việc của file này: định nghĩa bảng conversations, messages, documents
+Việc của file này: định nghĩa bảng conversations, messages, stores, documents
 theo docs/ke-hoach-llm-gateway.md mục 8.4. Đổi bảng thì tạo migration bằng Alembic
 (thư mục alembic/versions/).
 """
@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -66,6 +66,20 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class Store(Base):
+    """Kho tài liệu (File Search store trên Google), tạo và bật/tắt trên trang Tài liệu.
+    Chế độ Tài liệu tìm trong mọi kho đang bật."""
+
+    __tablename__ = "stores"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # Tên trên Google dạng fileSearchStores/...
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    display_name: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Document(Base):
