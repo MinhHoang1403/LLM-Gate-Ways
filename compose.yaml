@@ -2,7 +2,9 @@
 # Khi phát triển: docker compose watch (sửa code là container tự cập nhật).
 # Chỉ khối web mở cổng, và chỉ trên máy này (127.0.0.1) vì trang chat không có đăng nhập;
 # api, core, db chỉ nằm trong mạng nội bộ của Docker.
-# Các Dockerfile được viết ở bước 4 của kế hoạch (docs/ke-hoach-llm-gateway.md mục 10).
+# develop.watch: https://docs.docker.com/compose/how-tos/file-watch/
+#   api (Python) chép code mới vào container rồi khởi động lại; core (Rust) và web (bản build tĩnh)
+#   phải build lại image mới có code mới.
 
 services:
   # Trang chat React + Caddy (cổng duy nhất, chỉ mở trên máy này)
@@ -12,6 +14,14 @@ services:
       - "127.0.0.1:8080:80"
     depends_on:
       - api
+    develop:
+      watch:
+        - action: rebuild
+          path: ./web/src
+        - action: rebuild
+          path: ./web/package-lock.json
+        - action: rebuild
+          path: ./web/Caddyfile
 
   # Backend FastAPI: hội thoại, tin nhắn, tài liệu
   api:
@@ -25,6 +35,16 @@ services:
         condition: service_healthy
       core:
         condition: service_started
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./api/app
+          target: /app/app
+        - action: sync+restart
+          path: ./api/alembic
+          target: /app/alembic
+        - action: rebuild
+          path: ./api/uv.lock
 
   # Lõi Rust gọi Gemini (không lưu dữ liệu)
   core:
@@ -32,6 +52,14 @@ services:
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       FILE_SEARCH_STORE: ${FILE_SEARCH_STORE}
+    develop:
+      watch:
+        - action: rebuild
+          path: ./core/src
+        - action: rebuild
+          path: ./core/config.toml
+        - action: rebuild
+          path: ./core/prompts
 
   # Cơ sở dữ liệu
   db:

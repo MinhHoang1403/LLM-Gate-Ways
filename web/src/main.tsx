@@ -27,7 +27,13 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      {/*
+        useTransitions={false}: đổi địa chỉ là đổi giao diện ngay. Mặc định React Router bọc việc đổi
+        địa chỉ trong startTransition, React giữ giao diện cũ tới khi giao diện mới dựng xong; trong
+        lúc đó ô nhập của cuộc trò chuyện cũ vẫn nhận chữ và gửi nhầm vào cuộc cũ.
+        Nguồn: node_modules/react-router/dist/development/lib/dom/lib.js (BrowserRouter).
+      */}
+      <BrowserRouter useTransitions={false}>
         <TooltipProvider delayDuration={300}>
           <App />
           <Toaster position="top-center" />

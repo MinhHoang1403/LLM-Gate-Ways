@@ -1,0 +1,6 @@
+# Không gửi vào Docker: môi trường ảo trên máy, cache, test
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+tests/

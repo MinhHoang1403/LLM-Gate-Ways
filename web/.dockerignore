@@ -1,0 +1,3 @@
+# Không gửi vào Docker: thư viện và bản build trên máy (build lại trong image)
+node_modules/
+dist/

@@ -122,7 +122,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 1 | core: config, provider, gemini + test, answer, route | ✅ | 23 test qua, clippy sạch; gọi thật: docs, hỏi tiếp, hỏi lại, không có, chặn, chat stream đúng; tìm web báo lỗi 429 rõ ràng |
 | 2 | api: config, db, models + migration, routers, core_client, file_search | ✅ | 18 test qua (SQLite + lõi giả lập), ruff sạch; file_search đọc store thật. Chạy với Postgres + core thật kiểm ở bước 4 |
 | 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ✅ | tsc, eslint sạch, build được; thử thật trên trình duyệt với core + api (SQLite tạm): hỏi tài liệu, hỏi nối tiếp, tạo lại, dừng, lỗi 429 + Thử lại, trang Tài liệu, điện thoại. Thiết kế ở `web/DESIGN.md` |
-| 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ⬜ | |
+| 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ✅ | `docker compose up --build` chạy đủ 4 khối; migration Postgres tự chạy; thử trên trình duyệt: hỏi tài liệu, chặn, cuộc mới; ngắt giữa chừng lưu `stopped`; key không có trong file giao diện |
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ⬜ | |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
@@ -158,4 +158,10 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Cuộc trò chuyện mới chỉ tạo trên api ở lần gửi đầu; địa chỉ đổi sang `/c/:id` mà giữ runtime để stream không ngắt.
   - Theo yêu cầu chủ dự án: chỉ giao diện sáng nền trắng (bỏ chế độ tối và nút sáng/tối, cập nhật kế hoạch 9.2), viền mảnh, font Be Vietnam Pro (tự đóng gói).
   - Prompt chat thêm: trình bày Markdown, không dùng LaTeX (giao diện không hiển thị công thức).
-  - Lỗi chỉ gặp khi phát triển: sau khi Vite cập nhật nóng (Fast Refresh), bấm Cuộc trò chuyện mới rồi gửi thì tin nhắn vào cuộc cũ (runtime của assistant-ui còn giữ trong store nội bộ). Tải lại trang là hết; bản build không có cập nhật nóng.
+  - Lỗi đã sửa: đang ở một cuộc vừa tạo, bấm Cuộc trò chuyện mới rồi gửi ngay thì tin nhắn vào cuộc cũ hoặc mất. Nguyên nhân: React Router 8 bọc việc đổi địa chỉ trong `startTransition`, React giữ giao diện cũ (ô nhập của cuộc cũ) tới khi runtime mới dựng xong. Sửa: `<BrowserRouter useTransitions={false}>`. Lúc đầu chẩn đoán nhầm là do cập nhật nóng; tái hiện được trên bản build mới tìm ra nguyên nhân thật.
+- **16/12/2026** · Bước 4 (Docker):
+  - core: cargo-chef + distroless/cc-debian12:nonroot (53 MB). Lỗi `GLIBC_2.38 not found`: image cargo-chef mặc định là Debian 13 (glibc 2.41), distroless là Debian 12 (glibc 2.36); sửa bằng `latest-rust-1-bookworm` cho tầng build.
+  - api: python:3.12-slim + uv (`uv sync --locked --no-dev`), người dùng không phải root, khởi động chạy `alembic upgrade head` rồi uvicorn.
+  - web: node build → caddy.
+  - `develop.watch`: api chép code rồi khởi động lại; core, web build lại.
+  - Thời gian lưu trong Postgres có múi giờ (`Z`), giao diện hiện đúng giờ máy.
