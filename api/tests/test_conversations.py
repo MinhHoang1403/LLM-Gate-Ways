@@ -149,3 +149,22 @@ async def test_invalid_body_is_422(client, bad):
     cid = await new_conversation(client)
     resp = await client.post(f"/api/conversations/{cid}/messages", json=bad)
     assert resp.status_code == 422
+
+
+async def test_regenerate_replaces_last_answer(client, monkeypatch):
+    calls: list[dict] = []
+    monkeypatch.setattr(core_client, "stream_answer", fake_core(DOCS_ANSWER, calls))
+    cid = await new_conversation(client)
+    await client.post(f"/api/conversations/{cid}/messages", json={"message": "Câu 1"})
+    await client.post(f"/api/conversations/{cid}/messages", json={"message": "Câu 2"})
+    resp = await client.post(
+        f"/api/conversations/{cid}/messages", json={"message": "Câu 2", "regenerate": True}
+    )
+    start = parse_events(resp.text)[0][1]
+    messages = (await client.get(f"/api/conversations/{cid}/messages")).json()
+    assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
+    assert messages[2]["id"] == start["user_message_id"]
+    assert messages[3]["id"] == start["assistant_message_id"]
+    # Lịch sử khi tạo lại chỉ có cặp Câu 1, không có câu trả lời cũ của Câu 2.
+    assert calls[2]["message"] == "Câu 2"
+    assert [h["text"] for h in calls[2]["history"]] == ["Câu 1", "Đổi trong 7 ngày."]

@@ -1,0 +1,289 @@
+/*
+ * Nền giao diện: token màu sáng/tối, font, các bề mặt mặc định của trình duyệt.
+ * Màu chọn theo web/DESIGN.md: chỉ giao diện sáng, nền trắng (chủ dự án yêu cầu không dùng màu tối);
+ * teal là màu hành động và nguồn Tài liệu,
+ * chàm (indigo) là nguồn Web, hổ phách là "không có / hỏi lại".
+ * Cách khai báo token theo shadcn/ui + Tailwind v4: https://ui.shadcn.com/docs/theming
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* Be Vietnam Pro: font thiết kế cho tiếng Việt (gợi ý của ui-ux-pro-max), tự đóng gói, không gọi Google Fonts */
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme inline {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Màu "tem nguồn" của câu trả lời: nền nhạt + chữ đậm cùng sắc độ */
+  --color-src-docs: var(--src-docs);
+  --color-src-docs-soft: var(--src-docs-soft);
+  --color-src-web: var(--src-web);
+  --color-src-web-soft: var(--src-web-soft);
+  --color-src-warn: var(--src-warn);
+  --color-src-warn-soft: var(--src-warn-soft);
+  --color-src-chat: var(--src-chat);
+  --color-src-chat-soft: var(--src-chat-soft);
+  --color-danger-soft: var(--danger-soft);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+:root {
+  --radius: 0.5rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.22 0.02 222);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.47 0.085 188);
+  --primary-foreground: oklch(0.99 0.005 190);
+  --secondary: oklch(0.955 0.008 200);
+  --secondary-foreground: oklch(0.26 0.02 222);
+  --muted: oklch(0.955 0.006 200);
+  --muted-foreground: oklch(0.47 0.02 222);
+  --accent: oklch(0.945 0.016 192);
+  --accent-foreground: oklch(0.3 0.05 195);
+  --destructive: oklch(0.53 0.19 27);
+  --border: oklch(0.94 0.004 210);
+  --input: oklch(0.915 0.006 210);
+  --ring: oklch(0.55 0.1 188);
+
+  --sidebar: oklch(0.982 0.004 200);
+  --sidebar-foreground: oklch(0.25 0.02 222);
+  --sidebar-muted: oklch(0.5 0.02 220);
+  --sidebar-accent: oklch(0.935 0.018 192);
+  --sidebar-accent-foreground: oklch(0.24 0.03 205);
+  --sidebar-primary: oklch(0.47 0.085 188);
+  --sidebar-primary-foreground: oklch(0.99 0.005 190);
+  --sidebar-border: oklch(0.945 0.004 210);
+  --sidebar-ring: oklch(0.55 0.1 188);
+
+  --src-docs: oklch(0.43 0.08 188);
+  --src-docs-soft: oklch(0.95 0.028 188);
+  --src-web: oklch(0.45 0.15 272);
+  --src-web-soft: oklch(0.95 0.025 272);
+  --src-warn: oklch(0.47 0.1 62);
+  --src-warn-soft: oklch(0.96 0.04 85);
+  --src-chat: oklch(0.42 0.02 222);
+  --src-chat-soft: oklch(0.95 0.006 222);
+  --danger-soft: oklch(0.96 0.025 25);
+
+  --code-bg: oklch(0.965 0.006 210);
+  --code-fg: oklch(0.27 0.02 222);
+  --code-keyword: oklch(0.45 0.15 300);
+  --code-string: oklch(0.45 0.1 150);
+  --code-number: oklch(0.5 0.12 55);
+  --code-title: oklch(0.45 0.12 250);
+  --code-comment: oklch(0.55 0.015 222);
+}
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+    color-scheme: light;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 28%, transparent);
+    color: var(--foreground);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Thanh cuộn mảnh theo bảng màu thay cho thanh cuộn mặc định */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+}
+
+/* Code hiển thị đúng từng ký tự: tắt ký tự ghép (ligature) của font mono, "==" không thành một ký hiệu */
+code,
+pre,
+.font-mono {
+  font-variant-ligatures: none;
+}
+
+/* Số liệu (token, thời gian) thẳng cột */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nội dung Markdown của câu trả lời */
+.prose-chat {
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.prose-chat > * + * {
+  margin-top: 0.75em;
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1.4em;
+  text-wrap: balance;
+}
+.prose-chat h1 {
+  font-size: 1.25rem;
+}
+.prose-chat h2 {
+  font-size: 1.125rem;
+}
+.prose-chat h3 {
+  font-size: 1rem;
+}
+.prose-chat ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.prose-chat ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-chat li + li {
+  margin-top: 0.3em;
+}
+.prose-chat li::marker {
+  color: var(--muted-foreground);
+}
+.prose-chat strong {
+  font-weight: 600;
+}
+.prose-chat a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.prose-chat blockquote {
+  padding-left: 1em;
+  border-left: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+.prose-chat table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.prose-chat th,
+.prose-chat td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.45em 0.75em 0.45em 0;
+  text-align: left;
+  vertical-align: top;
+}
+.prose-chat th {
+  font-weight: 600;
+}
+.prose-chat :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--code-bg);
+}
+.prose-chat pre {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  padding: 0.9rem 1rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* Tô màu code (lớp do rehype-highlight sinh ra), màu lấy từ bảng màu của giao diện */
+.hljs-keyword,
+.hljs-built_in,
+.hljs-selector-tag,
+.hljs-literal {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-attr,
+.hljs-template-string,
+.hljs-regexp {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-symbol {
+  color: var(--code-number);
+}
+.hljs-title,
+.hljs-function,
+.hljs-type,
+.hljs-class {
+  color: var(--code-title);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -121,7 +121,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | core: config, provider, gemini + test, answer, route | ✅ | 23 test qua, clippy sạch; gọi thật: docs, hỏi tiếp, hỏi lại, không có, chặn, chat stream đúng; tìm web báo lỗi 429 rõ ràng |
 | 2 | api: config, db, models + migration, routers, core_client, file_search | ✅ | 18 test qua (SQLite + lõi giả lập), ruff sạch; file_search đọc store thật. Chạy với Postgres + core thật kiểm ở bước 4 |
-| 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ⬜ | |
+| 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ✅ | tsc, eslint sạch, build được; thử thật trên trình duyệt với core + api (SQLite tạm): hỏi tài liệu, hỏi nối tiếp, tạo lại, dừng, lỗi 429 + Thử lại, trang Tài liệu, điện thoại. Thiết kế ở `web/DESIGN.md` |
 | 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ⬜ | |
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ⬜ | |
 
@@ -136,7 +136,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 - [x] Google Search ở gói miễn phí: **không chạy**, trả 429 "exceeded your current quota" trên cả Flash-Lite và 3.8 Flash. Cần gắn thanh toán. Giữ bật (rules 3.2), báo lỗi rõ cho người dùng
 - [x] Trích dẫn file khi stream: **có**, ở sự kiện `step.delta` loại `text_annotation_delta` sau toàn bộ chữ (`docs-stream.txt`)
 - [x] google-genai 3.10: `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`; `upload_to_file_search_store(file, file_search_store_name, config={display_name, mime_type, custom_metadata})` giữ được tên file (`import_file` thì mất tên)
-- [ ] assistant-ui: cách nạp tin nhắn cũ vào `LocalRuntime` (bước 3)
+- [x] assistant-ui 0.15.40: nạp tin nhắn cũ bằng `useLocalRuntime(adapter, { initialMessages })`; metadata riêng (nguồn, token) gắn ở `metadata.custom`, đọc bằng `useAuiState((s) => s.message.metadata.custom)`
 
 ## Nhật ký
 
@@ -151,3 +151,11 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
 - **16/12/2026** · Bước 0: soạn 6 tài liệu giả lập shop "Thời Trang Mây"; tạo File Search store, nạp bằng `upload_to_file_search_store` (có `display_name`, metadata `topic`); gọi thật Interactions API, lưu fixtures; đóng các điểm 6.6. Gemini thỉnh thoảng trả 503 quá tải giữa stream (đã lưu fixture lỗi). Google Search và 3.1 Pro bị 429 ở gói miễn phí.
 - **16/12/2026** · Bước 1 (core): viết config, provider, gemini, answer, main. Câu chữ hiển thị và địa chỉ Interactions API đưa vào `config.toml` (`[messages]`, `[gemini]`). reqwest 0.13 đổi tên tính năng TLS, dùng mặc định (rustls). Gemini gói miễn phí giới hạn số lượt mỗi phút: gọi dồn dập sẽ gặp 429. Khi thử bằng curl trong Git Bash phải gửi body từ file UTF-8 (`--data-binary @file`), gõ thẳng tiếng Việt bị sai mã.
 - **16/12/2026** · Bước 2 (api): FastAPI 0.168, SQLAlchemy 2.1, google-genai 3.10. SSE bằng `EventSourceResponse` + `ServerSentEvent(raw_data=...)` (giữ nguyên tiếng Việt). Lưu câu trả lời trong `finally` có `anyio.CancelScope(shield=True)` để bấm Dừng vẫn lưu được phần chữ (`status = stopped`). Lịch sử chỉ gửi cặp hỏi–đáp đã `done`. Route SSE kiểm tra hội thoại bằng session riêng để không giữ kết nối Postgres suốt lúc stream. Migration sinh bằng autogenerate có lỗi `Text()` thiếu `sa.`, đã sửa. Khởi động thì đồng bộ bảng documents với store.
+- **16/12/2026** · Bước 3 (web):
+  - Thư viện: Vite 8, React 19, Tailwind 4, shadcn/ui (radix-nova), assistant-ui 0.15.40, TanStack Query, React Router.
+  - TypeScript khóa 6.0 vì typescript-eslint chưa hỗ trợ TS 7; bỏ oxlint của mẫu Vite, dùng eslint theo rules.md.
+  - api thêm `regenerate` cho nút Tạo lại: xóa câu trả lời sau câu hỏi cuối, trả lời lại, không lưu câu hỏi trùng (thêm 1 test, tổng 19).
+  - Cuộc trò chuyện mới chỉ tạo trên api ở lần gửi đầu; địa chỉ đổi sang `/c/:id` mà giữ runtime để stream không ngắt.
+  - Theo yêu cầu chủ dự án: chỉ giao diện sáng nền trắng (bỏ chế độ tối và nút sáng/tối, cập nhật kế hoạch 9.2), viền mảnh, font Be Vietnam Pro (tự đóng gói).
+  - Prompt chat thêm: trình bày Markdown, không dùng LaTeX (giao diện không hiển thị công thức).
+  - Lỗi chỉ gặp khi phát triển: sau khi Vite cập nhật nóng (Fast Refresh), bấm Cuộc trò chuyện mới rồi gửi thì tin nhắn vào cuộc cũ (runtime của assistant-ui còn giữ trong store nội bộ). Tải lại trang là hết; bản build không có cập nhật nóng.
