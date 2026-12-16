@@ -116,8 +116,8 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 |---|---|---|---|
 | – | Khung dự án 4 khối, `CLAUDE.md`, `rules.md`, `compose.yaml` | ✅ | File code chỉ có chú thích mô tả, chưa có logic; Dockerfile mới ghi cách build |
 | – | Repo GitHub, Git | ✅ | |
-| 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | 🔄 | Công cụ đã cài đủ (xem "Môi trường"). `.env` đã tạo, API key gọi được Gemini. Chưa tạo store, chưa gọi thử Interactions |
-| 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ⬜ | |
+| 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | ✅ | Store `thoitrangmay` có 6 tài liệu; fixtures docs, docs-stream, chat-stream, lỗi. Google Search bị 429 ở gói miễn phí |
+| 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ✅ | 6 file shop thời trang giả lập "Thời Trang Mây" |
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | core: config, provider, gemini + test, answer, route | ⬜ | |
 | 2 | api: config, db, models + migration, routers, core_client, file_search | ⬜ | |
@@ -129,13 +129,13 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 
 Đóng từng điểm bằng lời gọi thật ở bước 0, ghi kết quả vào đây:
 
-- [ ] `system_instruction` được API chấp nhận
-- [ ] `generation_config.max_output_tokens` đúng vị trí
-- [ ] `store: false` được chấp nhận
-- [ ] Mã model thật (`GET /v1beta/models`) và mức suy luận mỗi model hỗ trợ — *mã model đã xác nhận 16/12/2026: `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-3.1-pro-preview` có trong danh sách; còn mức suy luận từng model*
-- [ ] Google Search chạy ở gói miễn phí không
-- [ ] Trích dẫn file có xuất hiện khi stream không (không chặn MVP)
-- [ ] Tên tham số `file_search_stores.documents.list/delete` trong google-genai
+- [x] `system_instruction` được API chấp nhận (16/12/2026)
+- [x] `generation_config.max_output_tokens` đúng vị trí
+- [x] `store: false` được chấp nhận
+- [x] Mã model và mức suy luận: ghi trong `core/config.toml`. Flash-Lite: minimal–high (xhigh 400). 3.8 Flash: không có minimal, xhigh. **3.1 Pro Preview: gói miễn phí hạn mức 0 (429)**, chưa thử được
+- [x] Google Search ở gói miễn phí: **không chạy**, trả 429 "exceeded your current quota" trên cả Flash-Lite và 3.8 Flash. Cần gắn thanh toán. Giữ bật (rules 3.2), báo lỗi rõ cho người dùng
+- [x] Trích dẫn file khi stream: **có**, ở sự kiện `step.delta` loại `text_annotation_delta` sau toàn bộ chữ (`docs-stream.txt`)
+- [x] google-genai 3.10: `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`; `upload_to_file_search_store(file, file_search_store_name, config={display_name, mime_type, custom_metadata})` giữ được tên file (`import_file` thì mất tên)
 - [ ] assistant-ui: cách nạp tin nhắn cũ vào `LocalRuntime` (bước 3)
 
 ## Nhật ký
@@ -148,3 +148,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
 - **16/12/2026** · Cài môi trường hệ thống bằng winget: Visual Studio Build Tools 2026 (C++), Rust qua rustup (1.100.1), Python 3.12.10 (cho mọi người dùng). Dự án chuyển sang Python 3.12 (`requires-python`, `.python-version`, image `python:3.12-slim`). `cargo build`, `cargo clippy -- -D warnings`, `cargo fmt --check` qua trên khung core; sửa lỗi clippy `doc_lazy_continuation` (thêm dòng `//!` trống sau danh sách trong chú thích).
 - **16/12/2026** · Tạo `.env` từ `.env.example`: điền GEMINI_API_KEY; sinh ngẫu nhiên APP_PASSWORD, API_KEY, SESSION_SECRET, POSTGRES_PASSWORD (Python `secrets`). `.env` được `.gitignore` bỏ qua. Gọi `GET /v1beta/models` bằng key: thành công, 71 model; 3 model trong `core/config.toml` có thật.
 - **16/12/2026** · Bỏ đăng nhập theo yêu cầu chủ dự án: xóa `api/app/routers/auth.py`, `api/app/security.py`; bỏ APP_PASSWORD, API_KEY, SESSION_SECRET khỏi `.env` và `.env.example`; bỏ itsdangerous khỏi kế hoạch; cổng `web` chỉ mở trên `127.0.0.1:8080` để người khác trong mạng không dùng được hạn mức Gemini. Đăng nhập chuyển vào mục "Sau MVP".
+- **16/12/2026** · Bước 0: soạn 6 tài liệu giả lập shop "Thời Trang Mây"; tạo File Search store, nạp bằng `upload_to_file_search_store` (có `display_name`, metadata `topic`); gọi thật Interactions API, lưu fixtures; đóng các điểm 6.6. Gemini thỉnh thoảng trả 503 quá tải giữa stream (đã lưu fixture lỗi). Google Search và 3.1 Pro bị 429 ở gói miễn phí.

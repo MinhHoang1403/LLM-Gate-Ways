@@ -1,0 +1,42 @@
+event: interaction.created
+data: {"interaction":{"object":"interaction","model":"gemini-3.5-flash-lite"},"event_type":"interaction.created"}
+
+event: interaction.status_update
+data: {"status":"in_progress","event_type":"interaction.status_update"}
+
+event: step.start
+data: {"index":0,"step":{"type":"thought"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":0,"delta":{"signature":"EqQBCqEBAVjVB3szdogGyO2PROy6dDDeD7sKP+HvJOaDjdfYGYdxBV/kE3hauW43E5HeL/IDk2nbGLH/Xv63YaJUNrJ1FHWvsW1HefXnNRcsKAIhK1/QKnmtN1JiKBOtmOYCEDk7DHsqsILeNobb2uLzKFduktP78/hS2vZJStrs4H/D5qcZlHonzvxVXXOete1TtOVRVBmWCgh4yjj6JKCIbiQ3n+U=","type":"thought_signature"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":0,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":1,"step":{"type":"model_output"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":"Hà","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":" Nội, thủ đô ngàn năm văn hiến, là nơi lưu giữ nhiều","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":" giá trị lịch sử và văn hóa đặc sắc của Việt Nam. Thành phố nổi tiếng với khu Phố Cổ r","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":"êu phong, Hồ Hoàn Kiếm thơ mộng và ẩm thực đường phố phong phú, hấp dẫn. Nơi đây là","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":" sự hòa quyện hoàn hảo giữa nét đẹp truyền thống cổ kính và nhịp sống hiện đại, năng động.","type":"text"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":1,"event_type":"step.stop"}
+
+event: interaction.completed
+data: {"interaction":{"status":"completed","usage":{"total_tokens":154,"total_input_tokens":63,"input_tokens_by_modality":[{"modality":"text","tokens":63}],"total_cached_tokens":0,"total_output_tokens":91,"total_tool_use_tokens":0,"total_thought_tokens":0,"initial_input_tokens":63},"created":"2026-12-16T04:03:16Z","updated":"2026-12-16T04:03:16Z","service_tier":"standard","object":"interaction","model":"gemini-3.5-flash-lite"},"event_type":"interaction.completed"}
+
+event: done
+data: [DONE]
+

@@ -1,0 +1,36 @@
+event: interaction.created
+data: {"interaction":{"object":"interaction","model":"gemini-3.5-flash-lite"},"event_type":"interaction.created"}
+
+event: interaction.status_update
+data: {"status":"in_progress","event_type":"interaction.status_update"}
+
+event: step.start
+data: {"index":0,"step":{"type":"thought"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":0,"delta":{"signature":"EqQBCqEBAVjVB3tLT6nNgE3SgemzO1xnw4BRHnZqkoD1XaxjtAq5kjJbs4yQlEGaspVm0xWNKS/lGRwUdF02hPDQpJ0O5Y46Y7xna1BrN90Pmdk8oT+zIxEy6+L26fJWFuBFP2Hzaag48LNUrHnnTsDoxM8dx3zaar3NOX8TW+2nUzf1Qo95DXox+6SGFWa0Y8rqXpJFaqKmLqz7Ctaa4sxqKzgVIJc=","type":"thought_signature"},"event_type":"step.delta"}
+
+event: step.stop
+data: {"index":0,"event_type":"step.stop"}
+
+event: step.start
+data: {"index":1,"step":{"type":"model_output"},"event_type":"step.start"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":"H","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":"à Nội, thủ đô ngàn năm văn hiến, là nơi lưu giữ nhiều","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":" giá trị lịch sử và văn hóa độc đáo của Việt Nam. Thành phố nổi tiếng với khu Phố Cổ r","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":"êu phong, Hồ Gươm thơ mộng và","type":"text"},"event_type":"step.delta"}
+
+event: step.delta
+data: {"index":1,"delta":{"text":" ẩm thực đường","type":"text"},"event_type":"step.delta"}
+
+event: error
+data: {"error":{"message":"gemini-3.5-flash-lite is currently experiencing high demand, spikes in demand are usually temporary. Please try again later.","code":"service_unavailable"},"event_type":"error"}
+
