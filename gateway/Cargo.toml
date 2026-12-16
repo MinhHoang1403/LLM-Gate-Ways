@@ -1,0 +1,9 @@
+# Gateway trung gian: nhận câu hỏi từ website, chuyển sang Gemini, trả câu trả lời về.
+[package]
+name = "llm-gateway"
+edition = "2024"
+publish = false
+
+# Thư viện được thêm bằng `cargo add` khi bắt đầu viết code (xem ke-hoach-llm-gateway.md mục 8.2),
+# để luôn lấy bản mới nhất thay vì ghi tay số phiên bản.
+[dependencies]
