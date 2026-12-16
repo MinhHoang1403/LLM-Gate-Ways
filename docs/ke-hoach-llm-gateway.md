@@ -546,7 +546,7 @@ lib/runtime.ts        ChatModelAdapter nối assistant-ui với api
 | Service | Image | Cách build | Mở ra ngoài |
 |---|---|---|---|
 | `web` | caddy | Tầng node `npm ci && npm run build` → chép `dist/` vào Caddy | Cổng 8080 |
-| `api` | python slim | uv chính thức, `uv sync --frozen --no-dev`; khởi động: `alembic upgrade head` rồi uvicorn | Không |
+| `api` | python:3.12-slim | uv chính thức, `uv sync --frozen --no-dev`; khởi động: `alembic upgrade head` rồi uvicorn | Không |
 | `core` | distroless/cc-debian12:nonroot | cargo-chef (planner → cook → build), cùng phiên bản Rust mọi tầng | Không |
 | `db` | postgres:17 | Volume `db-data`, healthcheck `pg_isready` | Không |
 

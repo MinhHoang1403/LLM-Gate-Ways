@@ -14,7 +14,7 @@ Kế hoạch chi tiết: [docs/ke-hoach-llm-gateway.md](docs/ke-hoach-llm-gatewa
 ## Cần cài
 
 - Docker Desktop
-- Rust (https://rustup.rs), Node.js 20.19+ hoặc 22.12+, uv (https://docs.astral.sh/uv/) để phát triển và chạy test
+- Rust (https://rustup.rs), Python 3.12, Node.js 20.19+ hoặc 22.12+, uv (https://docs.astral.sh/uv/) để phát triển và chạy test
 - Gemini API key (https://aistudio.google.com → Get API key)
 
 ## Chạy

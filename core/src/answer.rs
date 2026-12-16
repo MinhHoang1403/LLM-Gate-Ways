@@ -7,4 +7,5 @@
 //! 3. chế độ chat: chuyển thẳng sang Gemini, trả lời từng đoạn
 //!    (bật tìm web thì chờ trọn câu để lấy được nguồn);
 //! 4. phát các sự kiện SSE: status, text, sources, usage, done, error.
+//!
 //! Lõi không lưu gì: lịch sử hội thoại do khối api gửi kèm trong từng yêu cầu.

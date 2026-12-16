@@ -83,6 +83,20 @@ cd eval; uv run run_eval.py                           # chạy bộ câu hỏi t
 docker image prune                                    # dọn image cũ sau khi ổn định
 ```
 
+## Môi trường máy phát triển (Windows)
+
+Cài ở mức hệ thống, dùng chung cho mọi dự án:
+
+| Công cụ | Phiên bản | Ghi chú |
+|---|---|---|
+| Rust (rustup, cargo, clippy, rustfmt) | rustc 1.100.1, toolchain `stable-x86_64-pc-windows-msvc` | `%USERPROFILE%\.cargo\bin` |
+| Visual Studio Build Tools 2026 (C++) | 18.13 | Rust trên Windows cần để liên kết file chạy |
+| Python | 3.12.10 | `C:\Program Files\Python312`, mặc định cho `python` và `py` |
+| uv | 0.12.15 | Quản lý môi trường Python của dự án (`api/.python-version` = 3.12) |
+| Node.js / npm | 24.19 / 11.17 | |
+| Docker | 29.10 | |
+| Git | 2.55 | |
+
 ## Tiến độ
 
 Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau mỗi phần việc. Mỗi bước làm trên nhánh `feature/...`, xong merge vào `main`.
@@ -91,7 +105,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 |---|---|---|---|
 | – | Khung dự án 4 khối, `CLAUDE.md`, `rules.md`, `compose.yaml` | ✅ | File code chỉ có chú thích mô tả, chưa có logic; Dockerfile mới ghi cách build |
 | – | Repo GitHub, Git | ✅ | |
-| 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | ⬜ | Chưa cài: Rust; chưa kiểm tra: Node, uv, Docker Desktop. Chưa có API key |
+| 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | 🔄 | Công cụ đã cài đủ (xem "Môi trường"). Chưa có API key |
 | 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ⬜ | |
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | core: config, provider, gemini + test, answer, route | ⬜ | |
@@ -120,3 +134,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
 - **16/12/2026** · Tạo khung dự án ban đầu. Viết `rules.md` từ bộ quy tắc của chủ dự án. Đổi tên `ke-hoach-llm-gateway-day-du-v2.md` → `docs/ke-hoach-san-pham-day-du.md`, `docs-mau/` → `tai-lieu-shop/` (quy tắc 1.4). Prompt tách ra file riêng (quy tắc 1.5).
 - **16/12/2026** · Tạo repo GitHub `MinhHoang1403/LLM-Gate-Ways` (Public), nối `origin`, push lên `main`.
 - **16/12/2026** · Đổi kiến trúc theo yêu cầu chủ dự án: web React (trang chat giống ChatGPT, bỏ widget và trang shop), api FastAPI, core Rust, PostgreSQL, Docker Compose. `gateway/` → `core/` (bỏ lịch sử hội thoại khỏi core, chuyển sang api; `chat.rs` → `answer.rs`); `scripts/docs.py` → `api/app/services/file_search.py`; bỏ `demo/`. Viết lại kế hoạch MVP (bản 6). Sửa Caddyfile dùng `handle` vì `try_files` chạy trước `reverse_proxy` sẽ đổi `/api/*` thành `/index.html`.
+- **16/12/2026** · Cài môi trường hệ thống bằng winget: Visual Studio Build Tools 2026 (C++), Rust qua rustup (1.100.1), Python 3.12.10 (cho mọi người dùng). Dự án chuyển sang Python 3.12 (`requires-python`, `.python-version`, image `python:3.12-slim`). `cargo build`, `cargo clippy -- -D warnings`, `cargo fmt --check` qua trên khung core; sửa lỗi clippy `doc_lazy_continuation` (thêm dòng `//!` trống sau danh sách trong chú thích).
