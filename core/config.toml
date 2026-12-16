@@ -9,6 +9,11 @@ gemini_timeout_secs = 90
 [gemini]
 # Địa chỉ Interactions API (https://aistudio.google.com/api-reference/interactions-api/create-interaction)
 interactions_url = "https://generativelanguage.googleapis.com/v1beta/interactions"
+# Gemini báo quá tải (503) thì tự thử lại, chờ 1 giây rồi gấp đôi mỗi lần (exponential backoff).
+# Google khuyên làm vậy: https://aistudio.google.com/docs/troubleshooting (mục Retry strategy).
+# Không thử lại 429: hạn mức 0 hay gói không có Tìm web thì thử lại vẫn lỗi y hệt.
+retry_attempts = 2
+retry_base_delay_ms = 1000
 
 [assistant]
 # Tên thay vào {assistant_name} trong các file prompts/
@@ -34,8 +39,12 @@ status_docs = "Đang tìm trong tài liệu..."
 status_web = "Đang tìm trên web..."
 not_found = "Tài liệu chưa có thông tin này. Bạn có thể bật Tìm web hoặc hỏi cách khác."
 blocked = "Xin lỗi, mình không thể hỗ trợ yêu cầu này."
-rate_limited = "Gemini báo hết hạn mức (429): đã dùng hết lượt, hoặc gói miễn phí không có hạn mức cho model hay tính năng này (ví dụ Tìm web, model Pro). Thử lại sau, đổi model, hoặc gắn thanh toán cho API key."
-timeout = "Hết thời gian chờ Gemini, thử mức suy luận thấp hơn."
+# Lỗi 429 tách 3 trường hợp (answer.rs, hàm error_data); {model} thay bằng mã model đang dùng.
+rate_limited = "Gemini báo quá số lượt cho phép của {model} (429). Gói miễn phí giới hạn số lượt mỗi phút và mỗi ngày: đợi khoảng một phút rồi thử lại, hoặc đổi model."
+web_search_quota = "Tìm web (Google Search) không dùng được với API key này (429): gói miễn phí không có hạn mức cho Google Search, dù model {model} vẫn còn lượt. Tắt Tìm web rồi hỏi lại, hoặc gắn thanh toán cho API key trên AI Studio."
+model_quota = "Model {model} không có lượt nào ở gói miễn phí (hạn mức 0/ngày). Chọn model khác (ví dụ Gemini 3.5 Flash Lite) hoặc gắn thanh toán cho API key."
+overloaded = "Model {model} đang quá tải phía Google (503), đã tự thử lại nhưng chưa được. Đợi một lát rồi thử lại, hoặc đổi model."
+timeout = "Model {model} không phản hồi sau thời gian chờ tối đa. Thường do model đang quá tải phía Google, hoặc mức suy luận cao làm câu trả lời lâu. Đổi model, hạ mức suy luận, hoặc thử lại sau."
 upstream = "Không kết nối được Gemini hoặc Gemini đang quá tải, thử lại sau."
 bad_request = "Gemini từ chối yêu cầu (400). Xem log của core để biết chi tiết."
 no_store = "Chưa cấu hình FILE_SEARCH_STORE trong .env nên chưa dùng được chế độ Tài liệu."

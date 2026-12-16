@@ -174,3 +174,9 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Màu đen trên trắng thay teal; nút thu gọn thanh bên; tên model chính thức (Gemini 3.5 Flash Lite, 3.8 Flash, 3.1 Pro Preview).
   - Sửa: công tắc Tìm web khi tắt gần như vô hình (1,28:1) và không có tên cho trình đọc màn hình; nút Tùy chọn hội thoại không hiện trên điện thoại; điện thoại thiếu nút cuộc mới; bảng Tài liệu tràn trên điện thoại; ô Chủ đề nằm sau vùng thả tệp; chú thích code 4,37:1; khe giữa thanh tên ngôn ngữ và khối code; tiêu đề cắt giữa chữ (api, thêm 2 test).
   - Sửa Caddy: `index.html` không có Cache-Control nên sau khi build lại trình duyệt dùng trang cũ trỏ tới JS đã xóa (trang trắng); file thiếu trong `/assets/` trả `index.html`. Nay `/assets/*` lưu đệm lâu dài, thiếu thì 404; trang dùng `no-cache`.
+- **16/12/2026** · Sửa báo lỗi "hết hạn mức" sai nguyên nhân (AI Studio vẫn báo model còn lượt):
+  - Nguyên nhân (log core + gọi thật A/B cùng model, cùng câu): tắt Tìm web thì chạy, bật thì 429. Google Search không có hạn mức ở gói miễn phí; chế độ Tài liệu cũng tìm web khi tài liệu không có. 3.1 Pro Preview hạn mức 0. 3.8 Flash hay trả 503 "high demand" nhưng giao diện báo "Không kết nối được".
+  - core tách lỗi: `web_search_quota` (429 khi có Google Search), `model_quota` (429 có "limit: 0"), `rate_limited`, `overloaded` (503); câu báo trong `config.toml` có tên model. Gặp 503 tự thử lại 2 lần (1 s, 2 s) theo hướng dẫn của Google (troubleshooting, exponential backoff). Log lỗi ghi thêm model và công cụ. Thêm 2 fixture lỗi thật; core 27 test.
+  - api: cột mới `messages.error` (migration `e7adc76531a7`) lưu câu báo lỗi, mở lại hội thoại vẫn thấy đúng nguyên nhân (thay câu chung chung).
+  - web: nút sửa nhanh "Tắt Tìm web và thử lại", "Dùng model mặc định và thử lại" (chỉ hiện ngay lúc lỗi, không hiện khi mở lại).
+  - Còn lại: 3.8 Flash lúc quá tải nặng có thể chờ hết 90 giây rồi báo hết thời gian chờ (câu báo nay nói rõ do quá tải hoặc mức suy luận).

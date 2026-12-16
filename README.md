@@ -115,6 +115,7 @@ cd eval; uv run run_eval.py
 
 ## 6. Giới hạn đã biết (gói miễn phí của Gemini)
 
-- **Tìm web (Google Search) không chạy ở gói miễn phí:** Gemini trả 429. Tính năng vẫn bật; giao diện báo lỗi rõ kèm nút Thử lại. Tắt công tắc **Tìm web** để dùng tiếp, hoặc gắn thanh toán cho API key.
-- **Model `gemini-3.1-pro-preview`:** gói miễn phí có hạn mức 0 (429).
-- **Giới hạn số lượt mỗi phút:** gọi dồn dập sẽ gặp 429 một lúc. Gemini đôi khi cũng báo 503 (quá tải); thử lại sau ít phút.
+- **Tìm web (Google Search) không chạy ở gói miễn phí:** câu hỏi có Tìm web bị Gemini trả 429, **dù AI Studio vẫn báo model còn hạn mức** (đã kiểm: cùng model, cùng câu hỏi, tắt Tìm web thì chạy). Chế độ Tài liệu cũng tìm web khi tài liệu không có câu trả lời. Giao diện báo đúng nguyên nhân và có nút **Tắt Tìm web và thử lại**; hoặc gắn thanh toán cho API key.
+- **Model `gemini-3.1-pro-preview`:** gói miễn phí có hạn mức 0 lượt/ngày (429). Giao diện có nút **Dùng model mặc định và thử lại**.
+- **Giới hạn số lượt mỗi phút/ngày:** gọi dồn dập sẽ gặp 429 một lúc; đợi khoảng một phút.
+- **Model quá tải (503):** lõi tự thử lại 2 lần (chờ 1 giây rồi 2 giây, theo hướng dẫn của Google); vẫn lỗi thì báo rõ để đổi model hoặc thử lại sau.

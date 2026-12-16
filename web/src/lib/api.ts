@@ -12,6 +12,16 @@ export type Mode = 'docs' | 'chat'
 export type Source = 'docs' | 'web' | 'chat' | 'none' | 'clarify' | 'blocked'
 export type MessageStatus = 'done' | 'stopped' | 'error'
 
+/** Mã lỗi của lõi (core/src/api_types.rs, ErrorCode) */
+export type ErrorCode =
+  | 'rate_limited'
+  | 'web_search_quota'
+  | 'model_quota'
+  | 'overloaded'
+  | 'timeout'
+  | 'upstream'
+  | 'invalid'
+
 export type FileRef = { name: string; page: number | null }
 export type LinkRef = { url: string; title: string }
 
@@ -38,6 +48,8 @@ export type Message = {
   thought_tokens: number | null
   latency_ms: number | null
   status: MessageStatus
+  /** Câu báo lỗi của lõi khi status = error */
+  error: string | null
   created_at: string
 }
 
@@ -89,7 +101,7 @@ export type StreamEvent =
       data: { input: number; output: number; thought: number; model: string; thinking_level: string }
     }
   | { event: 'done'; data: { latency_ms: number } }
-  | { event: 'error'; data: { code: string; message: string } }
+  | { event: 'error'; data: { code: ErrorCode; message: string } }
 
 /** Lỗi HTTP có câu thông báo đọc được cho người dùng. */
 export class ApiError extends Error {

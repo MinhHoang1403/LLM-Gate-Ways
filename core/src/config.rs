@@ -36,6 +36,10 @@ pub struct ServerConfig {
 #[derive(Debug, Clone, Deserialize)]
 pub struct GeminiConfig {
     pub interactions_url: String,
+    /// Số lần tự thử lại khi Gemini báo quá tải (503).
+    pub retry_attempts: u32,
+    /// Thời gian chờ trước lần thử lại đầu, nhân đôi ở mỗi lần sau.
+    pub retry_base_delay_ms: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -68,6 +72,9 @@ pub struct Messages {
     pub not_found: String,
     pub blocked: String,
     pub rate_limited: String,
+    pub web_search_quota: String,
+    pub model_quota: String,
+    pub overloaded: String,
     pub timeout: String,
     pub upstream: String,
     pub bad_request: String,

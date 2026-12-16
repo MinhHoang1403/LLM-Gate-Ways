@@ -128,6 +128,12 @@ pub struct DoneData {
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
     RateLimited,
+    /// 429 khi dùng Google Search: gói hiện tại không có hạn mức cho Tìm web.
+    WebSearchQuota,
+    /// 429 vì model có hạn mức 0 ở gói hiện tại.
+    ModelQuota,
+    /// 503: model quá tải, đã tự thử lại.
+    Overloaded,
     Timeout,
     Upstream,
     Invalid,

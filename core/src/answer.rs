@@ -134,17 +134,32 @@ fn is_blocked(cfg: &Config, message: &str) -> bool {
         .any(|k| lower.contains(&k.to_lowercase()))
 }
 
+/// Chuỗi Google ghi trong lỗi 429 khi model không có lượt nào ở gói hiện tại
+/// (nguyên văn ở `tests/fixtures/model-quota-error.json`).
+const ZERO_QUOTA_MARKER: &str = "limit: 0";
+
 /// Đổi lỗi provider thành sự kiện `error` với câu thông báo trong config.toml.
-fn error_data(messages: &Messages, err: &ProviderError) -> ErrorData {
-    let (code, message) = match err {
+///
+/// Lỗi 429 tách 3 trường hợp để người dùng biết đúng việc phải làm. Cùng model, cùng câu hỏi,
+/// tắt Tìm web thì chạy, bật thì 429 (gọi thật 16/12/2026): nên 429 của lời gọi có Google Search
+/// là do Tìm web, không phải model hết lượt, dù AI Studio vẫn báo model còn hạn mức.
+fn error_data(messages: &Messages, err: &ProviderError, used_web: bool, model: &str) -> ErrorData {
+    let (code, template) = match err {
+        ProviderError::RateLimited(body) if body.contains(ZERO_QUOTA_MARKER) => {
+            (ErrorCode::ModelQuota, &messages.model_quota)
+        }
+        ProviderError::RateLimited(_) if used_web => {
+            (ErrorCode::WebSearchQuota, &messages.web_search_quota)
+        }
         ProviderError::RateLimited(_) => (ErrorCode::RateLimited, &messages.rate_limited),
+        ProviderError::Overloaded(_) => (ErrorCode::Overloaded, &messages.overloaded),
         ProviderError::Timeout => (ErrorCode::Timeout, &messages.timeout),
         ProviderError::BadRequest(_) => (ErrorCode::Upstream, &messages.bad_request),
         ProviderError::Upstream(_) => (ErrorCode::Upstream, &messages.upstream),
     };
     ErrorData {
         code,
-        message: message.clone(),
+        message: template.replace("{model}", model),
     }
 }
 
@@ -219,13 +234,13 @@ pub fn run(
             source = Source::Chat;
             let mut stream = match provider.stream(chat_request(&cfg.prompts.chat, Tool::None)).await {
                 Ok(s) => s,
-                Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e)); return; }
+                Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, false, &req.model)); return; }
             };
             while let Some(item) = stream.next().await {
                 match item {
                     Ok(ChatEvent::Text(t)) => yield text_event(t),
                     Ok(ChatEvent::Usage(u)) => usage = u,
-                    Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e)); return; }
+                    Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, false, &req.model)); return; }
                 }
             }
             yield sources_event(source, None);
@@ -239,7 +254,7 @@ pub fn run(
                     yield text_event(r.text.clone());
                     yield sources_event(source, Some(&r));
                 }
-                Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e)); return; }
+                Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, true, &req.model)); return; }
             }
         } else {
             // Chế độ docs. `validate` đã bảo đảm có store.
@@ -247,7 +262,7 @@ pub fn run(
             yield status_event(&cfg.messages.status_docs);
             let docs = match provider.complete(chat_request(&cfg.prompts.docs, Tool::FileSearch { store })).await {
                 Ok(r) => r,
-                Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e)); return; }
+                Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, false, &req.model)); return; }
             };
             usage = docs.usage;
             match judge_docs(&docs) {
@@ -271,7 +286,7 @@ pub fn run(
                             yield text_event(r.text.clone());
                             yield sources_event(source, Some(&r));
                         }
-                        Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e)); return; }
+                        Err(e) => { yield CoreEvent::Error(error_data(&cfg.messages, &e, true, &req.model)); return; }
                     }
                 }
                 DocsVerdict::NotFound => {
@@ -598,18 +613,70 @@ mod tests {
         assert_eq!(names(&events), ["text", "error"]);
     }
 
-    #[tokio::test]
-    async fn web_quota_error_is_reported_clearly() {
+    /// Lỗi cuối cùng của luồng (mã, câu báo) khi provider trả `err`.
+    async fn final_error(mode: Mode, web: bool, err: ProviderError) -> (ErrorData, String) {
+        let req = request(mode, "Rust là gì?", web);
         let c = cfg(None);
-        let expected = c.messages.rate_limited.clone();
-        let p = provider_with(vec![Err(ProviderError::RateLimited("quota".into()))]);
-        let (events, _) = run_with(c, request(Mode::Chat, "tin mới?", true), p).await;
-        assert_eq!(
-            events.last(),
-            Some(&CoreEvent::Error(ErrorData {
-                code: ErrorCode::RateLimited,
-                message: expected
-            }))
-        );
+        // Không gửi model thì lõi dùng model mặc định trong config.toml
+        let model = req
+            .model
+            .clone()
+            .unwrap_or_else(|| c.answer.default_model.clone());
+        // Chat không tìm web đi đường stream, các trường hợp khác đi đường complete
+        let p = if mode == Mode::Chat && !web {
+            FakeProvider {
+                stream: Mutex::new(vec![Err(err)]),
+                ..FakeProvider::default()
+            }
+        } else {
+            provider_with(vec![Err(err)])
+        };
+        let (events, _) = run_with(c, req, p).await;
+        match events.last() {
+            Some(CoreEvent::Error(e)) => (e.clone(), model),
+            other => panic!("cần sự kiện error, nhận {other:?}"),
+        }
+    }
+
+    fn fixture(name: &str) -> String {
+        let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("đọc {path}: {e}"))
+    }
+
+    #[tokio::test]
+    async fn web_quota_error_names_web_search() {
+        // Lỗi 429 thật khi bật Google Search: phải báo do Tìm web, không phải model hết lượt.
+        let body = fixture("web-quota-error.json");
+        let (err, model) = final_error(Mode::Chat, true, ProviderError::RateLimited(body)).await;
+        assert_eq!(err.code, ErrorCode::WebSearchQuota);
+        assert!(err.message.contains("Tìm web") && err.message.contains(&model));
+    }
+
+    #[tokio::test]
+    async fn zero_quota_model_is_reported_even_with_web() {
+        let body = fixture("model-quota-error.json");
+        let (err, model) = final_error(Mode::Chat, true, ProviderError::RateLimited(body)).await;
+        assert_eq!(err.code, ErrorCode::ModelQuota);
+        assert!(err.message.contains(&model));
+    }
+
+    #[tokio::test]
+    async fn plain_rate_limit_without_web() {
+        let (err, _) = final_error(
+            Mode::Chat,
+            false,
+            ProviderError::RateLimited("quota".into()),
+        )
+        .await;
+        assert_eq!(err.code, ErrorCode::RateLimited);
+        assert!(!err.message.contains("{model}"));
+    }
+
+    #[tokio::test]
+    async fn overloaded_model_is_reported() {
+        let body = fixture("overloaded-error.json");
+        let (err, model) = final_error(Mode::Chat, false, ProviderError::Overloaded(body)).await;
+        assert_eq!(err.code, ErrorCode::Overloaded);
+        assert!(err.message.contains(&model));
     }
 }

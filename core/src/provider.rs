@@ -97,8 +97,12 @@ pub enum ChatEvent {
 #[derive(Debug, Clone, thiserror::Error, PartialEq, Eq)]
 pub enum ProviderError {
     /// HTTP 429: hết hạn mức hoặc gói miễn phí không có hạn mức cho model/tính năng.
+    /// Giữ nguyên văn lỗi của Google để answer.rs phân loại (hạn mức 0, Tìm web, quá số lượt).
     #[error("hết hạn mức: {0}")]
     RateLimited(String),
+    /// HTTP 503: model quá tải phía Google, thường chỉ tạm thời.
+    #[error("model quá tải: {0}")]
+    Overloaded(String),
     /// Quá thời gian chờ cấu hình ở `gemini_timeout_secs`.
     #[error("hết thời gian chờ")]
     Timeout,

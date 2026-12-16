@@ -23,26 +23,64 @@ use crate::provider::{
     Role, Tool, Usage, WebCitation,
 };
 
+/// Cách tự thử lại khi Gemini báo quá tải (503), đọc từ `config.toml` mục `[gemini]`.
+#[derive(Debug, Clone, Copy)]
+pub struct RetryPolicy {
+    pub attempts: u32,
+    pub base_delay: Duration,
+}
+
+impl RetryPolicy {
+    /// Thời gian chờ trước lần thử lại thứ `n` (tính từ 0): 1s, 2s, 4s... (exponential backoff,
+    /// https://aistudio.google.com/docs/troubleshooting).
+    fn delay(&self, n: u32) -> Duration {
+        self.base_delay.saturating_mul(2u32.saturating_pow(n))
+    }
+}
+
 /// Gọi Gemini bằng một `reqwest::Client` dùng chung (giữ kết nối để gọi nhanh hơn).
 pub struct GeminiProvider {
     client: reqwest::Client,
     url: String,
     api_key: String,
     timeout: Duration,
+    retry: RetryPolicy,
 }
 
 impl GeminiProvider {
-    pub fn new(url: String, api_key: String, timeout: Duration) -> Self {
+    pub fn new(url: String, api_key: String, timeout: Duration, retry: RetryPolicy) -> Self {
         Self {
             client: reqwest::Client::new(),
             url,
             api_key,
             timeout,
+            retry,
         }
     }
 
-    /// Gửi request, trả lỗi đã phân loại nếu HTTP không thành công.
+    /// Gửi request; Gemini quá tải (503) thì chờ rồi thử lại tối đa `retry.attempts` lần.
+    /// Chỉ thử lại trước khi nhận được câu trả lời, nên người dùng không thấy chữ bị lặp.
     async fn send(&self, body: &Value) -> Result<reqwest::Response, ProviderError> {
+        let mut attempt = 0;
+        loop {
+            match self.send_once(body).await {
+                Err(ProviderError::Overloaded(_)) if attempt < self.retry.attempts => {
+                    let wait = self.retry.delay(attempt);
+                    tracing::info!(
+                        attempt = attempt + 1,
+                        wait_ms = wait.as_millis() as u64,
+                        "Gemini quá tải, thử lại"
+                    );
+                    tokio::time::sleep(wait).await;
+                    attempt += 1;
+                }
+                other => return other,
+            }
+        }
+    }
+
+    /// Gửi request một lần, trả lỗi đã phân loại nếu HTTP không thành công.
+    async fn send_once(&self, body: &Value) -> Result<reqwest::Response, ProviderError> {
         let request = self
             .client
             .post(&self.url)
@@ -60,7 +98,14 @@ impl GeminiProvider {
         }
         let text = resp.text().await.unwrap_or_default();
         // Log nguyên văn để sửa tên trường khi Google đổi API (kế hoạch mục 7.4).
-        tracing::warn!(status = status.as_u16(), body = %text, "Gemini trả lỗi");
+        // Ghi cả model và có dùng công cụ nào không: lỗi 429 phụ thuộc cả hai (hạn mức model, Tìm web)
+        tracing::warn!(
+            status = status.as_u16(),
+            model = body["model"].as_str().unwrap_or_default(),
+            tools = %body["tools"],
+            body = %text,
+            "Gemini trả lỗi"
+        );
         Err(map_http_error(status.as_u16(), text))
     }
 }
@@ -274,6 +319,7 @@ fn read_stream_event(name: &str, data: &str) -> StreamStep {
             tracing::warn!(body = %data, "Gemini báo lỗi giữa stream");
             StreamStep::Error(match value["error"]["code"].as_str() {
                 Some("too_many_requests") => ProviderError::RateLimited(message),
+                Some("service_unavailable") => ProviderError::Overloaded(message),
                 _ => ProviderError::Upstream(message),
             })
         }
@@ -284,6 +330,7 @@ fn read_stream_event(name: &str, data: &str) -> StreamStep {
 fn map_http_error(status: u16, body: String) -> ProviderError {
     match status {
         429 => ProviderError::RateLimited(body),
+        503 => ProviderError::Overloaded(body),
         400 => ProviderError::BadRequest(body),
         _ => ProviderError::Upstream(format!("HTTP {status}: {body}")),
     }
@@ -430,9 +477,10 @@ mod tests {
     async fn stream_error_from_gemini_stops_with_error() {
         let events = collect_stream("chat-stream-error.txt").await;
         assert!(matches!(events.first(), Some(Ok(ChatEvent::Text(_)))));
+        // Fixture là lỗi 503 "service_unavailable" giữa stream: model quá tải
         assert!(matches!(
             events.last(),
-            Some(Err(ProviderError::Upstream(_)))
+            Some(Err(ProviderError::Overloaded(_)))
         ));
     }
 
@@ -448,8 +496,23 @@ mod tests {
             ProviderError::BadRequest(_)
         ));
         assert!(matches!(
-            map_http_error(503, String::new()),
+            map_http_error(503, fixture("overloaded-error.json")),
+            ProviderError::Overloaded(_)
+        ));
+        assert!(matches!(
+            map_http_error(500, String::new()),
             ProviderError::Upstream(_)
         ));
+    }
+
+    #[test]
+    fn retry_delay_doubles() {
+        let retry = RetryPolicy {
+            attempts: 3,
+            base_delay: Duration::from_millis(1000),
+        };
+        assert_eq!(retry.delay(0), Duration::from_millis(1000));
+        assert_eq!(retry.delay(1), Duration::from_millis(2000));
+        assert_eq!(retry.delay(2), Duration::from_millis(4000));
     }
 }

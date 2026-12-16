@@ -12,7 +12,9 @@ import { MarkdownText } from '@/components/chat/MarkdownText'
 import { SourceCards } from '@/components/chat/SourceCards'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { ErrorCode } from '@/lib/api'
 import { formatNumber, formatSeconds, thinkingLabel } from '@/lib/format'
+import { setPreferences } from '@/lib/preferences'
 import type { AnswerMeta } from '@/lib/runtime'
 
 export function UserMessage() {
@@ -42,8 +44,24 @@ function Pending({ text }: { text: string }) {
  * Tạo lại / Thử lại chỉ có ở câu trả lời cuối: khối api luôn trả lời lại câu hỏi cuối cùng
  * (api/app/routers/conversations.py, prepare_turn), nên câu cũ hơn không có nút này.
  */
-function ErrorNotice({ message }: { message: string }) {
+/**
+ * Nút sửa nhanh cho lỗi đã biết cách xử lý: đổi lựa chọn trong ô nhập rồi hỏi lại ngay.
+ * Bộ nối (lib/runtime.ts) đọc lựa chọn lúc gửi, nên đổi trước rồi Reload là đủ.
+ */
+const QUICK_FIX: Partial<Record<ErrorCode, { label: string; apply: () => void }>> = {
+  web_search_quota: {
+    label: 'Tắt Tìm web và thử lại',
+    apply: () => setPreferences({ webSearch: false }),
+  },
+  model_quota: {
+    label: 'Dùng model mặc định và thử lại',
+    apply: () => setPreferences({ model: null, thinkingLevel: null }),
+  },
+}
+
+function ErrorNotice({ message, code }: { message: string; code?: ErrorCode }) {
   const isLast = useAuiState((s) => s.message.isLast)
+  const fix = code ? QUICK_FIX[code] : undefined
   return (
     <div
       role="alert"
@@ -54,12 +72,22 @@ function ErrorNotice({ message }: { message: string }) {
         <p className="text-foreground">{message}</p>
       </div>
       {isLast && (
-        <ActionBarPrimitive.Reload asChild>
-          <Button size="sm" variant="outline" className="shrink-0 border-destructive/20 bg-card">
-            <RotateCcw aria-hidden />
-            Thử lại
-          </Button>
-        </ActionBarPrimitive.Reload>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {fix && (
+            // Radix Slot chạy onClick của nút trước, rồi mới Reload: lựa chọn đã đổi khi gửi lại
+            <ActionBarPrimitive.Reload asChild>
+              <Button size="sm" onClick={fix.apply}>
+                {fix.label}
+              </Button>
+            </ActionBarPrimitive.Reload>
+          )}
+          <ActionBarPrimitive.Reload asChild>
+            <Button size="sm" variant="outline" className="border-destructive/20 bg-card">
+              <RotateCcw aria-hidden />
+              Thử lại
+            </Button>
+          </ActionBarPrimitive.Reload>
+        </div>
       )}
     </div>
   )
@@ -131,7 +159,7 @@ export function AssistantMessage() {
           <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
         </div>
       )}
-      {meta.error && <ErrorNotice message={meta.error} />}
+      {meta.error && <ErrorNotice message={meta.error} code={meta.errorCode} />}
       {stopped && (
         <p className="text-xs text-muted-foreground">
           {hasText ? 'Đã dừng. Phần chữ trên đã được lưu.' : 'Đã dừng trước khi có câu trả lời.'}

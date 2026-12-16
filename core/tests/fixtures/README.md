@@ -10,7 +10,9 @@ Test của `gemini.rs` đọc các file này thay vì gọi API thật, nên ch�
 | `docs-stream.txt` | Stream SSE chế độ docs: trích dẫn đến ở sự kiện `text_annotation_delta` sau cùng |
 | `chat-stream.txt` | Stream SSE chế độ chat tự do |
 | `chat-stream-error.txt` | Stream SSE bị Gemini cắt giữa chừng bằng sự kiện `error` (503 quá tải) |
-| `web-quota-error.json` | Lỗi 429 khi dùng `google_search` ở gói miễn phí |
+| `web-quota-error.json` | Lỗi 429 khi dùng `google_search` ở gói miễn phí (cùng model, tắt tìm web thì chạy; kiểm lại 16/12/2026) |
+| `model-quota-error.json` | Lỗi 429 của model có hạn mức 0 ở gói miễn phí (3.1 Pro Preview), lấy từ log core 16/12/2026 |
+| `overloaded-error.json` | Lỗi 503 khi model quá tải (3.8 Flash), lấy từ log core 16/12/2026 |
 
 Chưa có `web.json` (response tìm web thật) vì gói miễn phí của key hiện tại trả 429 cho Google Search.
 Dạng response tìm web lấy theo ví dụ trong tài liệu Google: https://aistudio.google.com/docs/google-search

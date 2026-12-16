@@ -30,7 +30,7 @@ use futures_util::StreamExt;
 
 use crate::api_types::{AnswerRequest, ErrorCode, ErrorData, ModelInfo, ModelsResponse};
 use crate::config::Config;
-use crate::gemini::GeminiProvider;
+use crate::gemini::{GeminiProvider, RetryPolicy};
 use crate::provider::ChatProvider;
 
 /// Dữ liệu dùng chung cho mọi request.
@@ -67,6 +67,10 @@ async fn main() {
         config.gemini.interactions_url.clone(),
         config.gemini_api_key.clone(),
         Duration::from_secs(config.server.gemini_timeout_secs),
+        RetryPolicy {
+            attempts: config.gemini.retry_attempts,
+            base_delay: Duration::from_millis(config.gemini.retry_base_delay_ms),
+        },
     );
     let port = config.server.port;
     let state = AppState {
@@ -178,6 +182,10 @@ mod tests {
             "http://127.0.0.1:9".into(),
             "key".into(),
             Duration::from_secs(1),
+            RetryPolicy {
+                attempts: 0,
+                base_delay: Duration::from_millis(1),
+            },
         );
         router(AppState {
             config: Arc::new(config),

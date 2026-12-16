@@ -1,0 +1,1 @@
+{"error":{"message":"Rate limit exceeded for model gemini-3.1-pro (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.","code":"too_many_requests"}}

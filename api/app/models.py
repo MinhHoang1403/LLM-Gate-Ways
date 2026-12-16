@@ -61,6 +61,8 @@ class Message(Base):
     thought_tokens: Mapped[int | None] = mapped_column(Integer)
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default="done")  # done | stopped | error
+    # Câu báo lỗi của lõi (status = error), để mở lại hội thoại vẫn thấy đúng nguyên nhân
+    error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")

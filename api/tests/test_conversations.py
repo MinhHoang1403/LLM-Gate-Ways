@@ -120,6 +120,7 @@ async def test_error_answer_saved_and_skipped_in_history(client, monkeypatch):
     assert parse_events(resp.text)[-1] == ("error", error[0][1])
     messages = (await client.get(f"/api/conversations/{cid}/messages")).json()
     assert messages[1]["status"] == "error"
+    assert messages[1]["error"] == "hết hạn mức", "câu báo lỗi phải lưu để mở lại vẫn thấy"
 
     calls: list[dict] = []
     monkeypatch.setattr(core_client, "stream_answer", fake_core(DOCS_ANSWER, calls))

@@ -12,6 +12,7 @@ import type { ChatModelAdapter, ThreadMessageLike } from '@assistant-ui/react'
 import { getPreferences } from '@/lib/preferences'
 import {
   streamMessage,
+  type ErrorCode,
   type FileRef,
   type LinkRef,
   type Message,
@@ -33,6 +34,8 @@ export type AnswerMeta = {
   thoughtTokens?: number
   latencyMs?: number
   error?: string
+  /** Mã lỗi khi đang trả lời, để hiện nút sửa nhanh (ví dụ tắt Tìm web) */
+  errorCode?: ErrorCode
 }
 
 type AdapterOptions = {
@@ -112,6 +115,7 @@ export function createChatAdapter({
             case 'error':
               meta.status = undefined
               meta.error = ev.data.message
+              meta.errorCode = ev.data.code
               break
             case 'start':
               break
@@ -154,7 +158,10 @@ export function toThreadMessage(msg: Message): ThreadMessageLike {
     outputTokens: msg.output_tokens ?? undefined,
     thoughtTokens: msg.thought_tokens ?? undefined,
     latencyMs: msg.latency_ms ?? undefined,
-    error: msg.status === 'error' ? 'Lần trả lời này bị lỗi. Bấm Thử lại để hỏi lại.' : undefined,
+    error:
+      msg.status === 'error'
+        ? (msg.error ?? 'Lần trả lời này bị lỗi. Bấm Thử lại để hỏi lại.')
+        : undefined,
   }
   const status: ThreadMessageLike['status'] =
     msg.status === 'done'

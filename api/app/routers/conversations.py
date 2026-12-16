@@ -169,6 +169,7 @@ class AnswerState:
     usage: dict[str, Any] = field(default_factory=dict)
     latency_ms: int | None = None
     status: str = "stopped"  # chưa nhận `done` hay `error` nghĩa là người dùng đã dừng
+    error: str | None = None
 
     def apply(self, event: str, data: dict[str, Any]) -> None:
         match event:
@@ -183,6 +184,7 @@ class AnswerState:
                 self.status = "done"
             case "error":
                 self.status = "error"
+                self.error = data.get("message")
 
 
 async def save_answer(
@@ -210,6 +212,7 @@ async def save_answer(
                 thought_tokens=state.usage.get("thought"),
                 latency_ms=state.latency_ms,
                 status=state.status,
+                error=state.error,
             )
         )
         conv = await session.get(Conversation, conversation_id)

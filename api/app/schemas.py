@@ -9,7 +9,8 @@ Sự kiện SSE của `POST /api/conversations/{id}/messages` (kế hoạch mụ
 - rồi chuyển tiếp nguyên các sự kiện của lõi Rust (core/src/api_types.rs, kế hoạch mục 7.3):
   `status` {"text"}, `text` {"text"}, `sources` {"source", "files", "links", "search_suggestions"},
   `usage` {"input", "output", "thought", "model", "thinking_level"}, `done` {"latency_ms"},
-  `error` {"code", "message"}.
+  `error` {"code", "message"}; code: rate_limited, web_search_quota, model_quota, overloaded,
+  timeout, upstream, invalid.
 """
 
 import uuid
@@ -66,6 +67,7 @@ class MessageOut(BaseModel):
     thought_tokens: int | None
     latency_ms: int | None
     status: Literal["done", "stopped", "error"]
+    error: str | None = None
     created_at: datetime
 
 
