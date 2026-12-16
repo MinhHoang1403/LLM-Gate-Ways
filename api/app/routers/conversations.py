@@ -9,6 +9,261 @@ POST   /api/conversations/{id}/messages       gửi tin nhắn, nhận câu tr�
 
 Gửi tin nhắn: lưu câu hỏi → lấy lịch sử → gọi lõi Rust qua services/core_client.py
 → chuyển tiếp từng sự kiện SSE về trình duyệt → lưu câu trả lời, nguồn, token.
-
-Chưa triển khai.
+SSE trong FastAPI (từ 0.135): https://fastapi.tiangolo.com/tutorial/server-sent-events/
 """
+
+import json
+import uuid
+from collections.abc import AsyncIterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+import anyio
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.db import SessionDep, SessionLocal
+from app.models import Conversation, Message
+from app.schemas import (
+    ConversationCreate,
+    ConversationOut,
+    ConversationUpdate,
+    MessageOut,
+    SendMessage,
+)
+from app.services import core_client
+
+router = APIRouter(prefix="/api/conversations", tags=["conversations"])
+
+DEFAULT_TITLE = "Cuộc trò chuyện mới"
+TITLE_CHARS = 60
+
+
+async def existing_conversation(conversation_id: uuid.UUID, session: SessionDep) -> Conversation:
+    """Lấy hội thoại theo id; không có thì trả 404 trước khi mở SSE."""
+    conv = await session.get(Conversation, conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại.")
+    return conv
+
+
+ConversationDep = Annotated[Conversation, Depends(existing_conversation)]
+
+
+async def conversation_id_for_stream(conversation_id: uuid.UUID) -> uuid.UUID:
+    """Như `existing_conversation` nhưng dùng session riêng và đóng ngay, để route SSE
+    không giữ một kết nối Postgres suốt thời gian stream câu trả lời."""
+    async with SessionLocal() as session:
+        if await session.get(Conversation, conversation_id) is None:
+            raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại.")
+    return conversation_id
+
+
+@router.get("", response_model=list[ConversationOut])
+async def list_conversations(session: SessionDep):
+    result = await session.scalars(select(Conversation).order_by(Conversation.updated_at.desc()))
+    return result.all()
+
+
+@router.post("", response_model=ConversationOut, status_code=201)
+async def create_conversation(body: ConversationCreate, session: SessionDep):
+    conv = Conversation(title=(body.title or "").strip() or DEFAULT_TITLE)
+    session.add(conv)
+    await session.commit()
+    return conv
+
+
+@router.patch("/{conversation_id}", response_model=ConversationOut)
+async def rename_conversation(
+    body: ConversationUpdate,
+    conv: ConversationDep,
+    session: SessionDep,
+):
+    conv.title = body.title.strip()
+    conv.updated_at = datetime.now(UTC)
+    session.add(conv)
+    await session.commit()
+    return conv
+
+
+@router.delete("/{conversation_id}", status_code=204)
+async def delete_conversation(
+    conv: ConversationDep,
+    session: SessionDep,
+):
+    await session.delete(conv)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/{conversation_id}/messages", response_model=list[MessageOut])
+async def list_messages(
+    conv: ConversationDep,
+    session: SessionDep,
+):
+    result = await session.scalars(
+        select(Message)
+        .where(Message.conversation_id == conv.id)
+        .order_by(Message.created_at, Message.role.desc())
+    )
+    return result.all()
+
+
+async def recent_history(
+    session: AsyncSession, conversation_id: uuid.UUID, turns: int
+) -> list[dict[str, str]]:
+    """`turns` lượt hỏi–đáp gần nhất đã trả lời xong (chỉ phần chữ), cũ trước mới sau.
+
+    Chỉ lấy cặp (câu hỏi, câu trả lời `done`): câu hỏi bị lỗi hay bị dừng không gửi cho model,
+    để lịch sử luôn xen kẽ người dùng – model như Gemini mong đợi.
+    """
+    rows = (
+        await session.scalars(
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(Message.created_at.desc(), Message.role)
+            .limit(turns * 4)
+        )
+    ).all()
+    pairs: list[dict[str, str]] = []
+    # Duyệt từ mới về cũ: gặp câu trả lời `done` thì ghép với câu hỏi ngay trước nó.
+    pending_answer: Message | None = None
+    for msg in rows:
+        if msg.role == "assistant":
+            pending_answer = msg if msg.status == "done" and msg.content else None
+        elif pending_answer is not None:
+            pairs.append({"role": "model", "text": pending_answer.content})
+            pairs.append({"role": "user", "text": msg.content})
+            pending_answer = None
+        if len(pairs) >= turns * 2:
+            break
+    pairs.reverse()
+    return pairs
+
+
+@dataclass
+class AnswerState:
+    """Gom các sự kiện của lõi để lưu câu trả lời khi hết luồng."""
+
+    parts: list[str] = field(default_factory=list)
+    sources: dict[str, Any] = field(default_factory=dict)
+    usage: dict[str, Any] = field(default_factory=dict)
+    latency_ms: int | None = None
+    status: str = "stopped"  # chưa nhận `done` hay `error` nghĩa là người dùng đã dừng
+
+    def apply(self, event: str, data: dict[str, Any]) -> None:
+        match event:
+            case "text":
+                self.parts.append(data.get("text", ""))
+            case "sources":
+                self.sources = data
+            case "usage":
+                self.usage = data
+            case "done":
+                self.latency_ms = data.get("latency_ms")
+                self.status = "done"
+            case "error":
+                self.status = "error"
+
+
+async def save_answer(
+    message_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+    body: SendMessage,
+    state: AnswerState,
+) -> None:
+    async with SessionLocal() as session:
+        session.add(
+            Message(
+                id=message_id,
+                conversation_id=conversation_id,
+                role="assistant",
+                content="".join(state.parts),
+                mode=body.mode,
+                model=state.usage.get("model", body.model),
+                thinking_level=state.usage.get("thinking_level", body.thinking_level),
+                source=state.sources.get("source"),
+                files=state.sources.get("files", []),
+                links=state.sources.get("links", []),
+                search_suggestions=state.sources.get("search_suggestions"),
+                input_tokens=state.usage.get("input"),
+                output_tokens=state.usage.get("output"),
+                thought_tokens=state.usage.get("thought"),
+                latency_ms=state.latency_ms,
+                status=state.status,
+            )
+        )
+        conv = await session.get(Conversation, conversation_id)
+        if conv is not None:
+            conv.updated_at = datetime.now(UTC)
+        await session.commit()
+
+
+def sse(event: str, data: dict[str, Any]) -> ServerSentEvent:
+    # raw_data: gửi nguyên JSON đã có, giữ chữ tiếng Việt không bị mã hóa \uXXXX.
+    return ServerSentEvent(event=event, raw_data=json.dumps(data, ensure_ascii=False))
+
+
+@router.post("/{conversation_id}/messages", response_class=EventSourceResponse)
+async def send_message(
+    body: SendMessage,
+    conversation_id: Annotated[uuid.UUID, Depends(conversation_id_for_stream)],
+) -> AsyncIterable[ServerSentEvent]:
+    """Gửi tin nhắn, trả SSE (kế hoạch mục 8.3)."""
+    settings = get_settings()
+    async with SessionLocal() as session:
+        history = await recent_history(session, conversation_id, settings.history_turns)
+        count = await session.scalar(
+            select(func.count())
+            .select_from(Message)
+            .where(Message.conversation_id == conversation_id)
+        )
+        user_msg = Message(
+            conversation_id=conversation_id,
+            role="user",
+            content=body.message,
+            mode=body.mode,
+            model=body.model,
+            thinking_level=body.thinking_level,
+            status="done",
+        )
+        session.add(user_msg)
+        current = await session.get(Conversation, conversation_id)
+        if current is not None:
+            # Tin nhắn đầu tiên: tiêu đề = 60 ký tự đầu câu hỏi (không gọi thêm LLM).
+            if count == 0 and current.title == DEFAULT_TITLE:
+                current.title = " ".join(body.message.split())[:TITLE_CHARS]
+            current.updated_at = datetime.now(UTC)
+        await session.commit()
+
+    assistant_id = uuid.uuid4()
+    yield sse(
+        "start",
+        {
+            "conversation_id": str(conversation_id),
+            "user_message_id": str(user_msg.id),
+            "assistant_message_id": str(assistant_id),
+        },
+    )
+
+    payload = {
+        "mode": body.mode,
+        "message": body.message,
+        "history": history,
+        "model": body.model,
+        "thinking_level": body.thinking_level,
+        "web_search": body.web_search,
+    }
+    state = AnswerState()
+    try:
+        async for event, data in core_client.stream_answer(payload):
+            state.apply(event, data)
+            yield sse(event, data)
+    finally:
+        # Người dùng bấm Dừng thì luồng bị hủy; che chắn để vẫn lưu được phần chữ đã nhận.
+        with anyio.CancelScope(shield=True):
+            await save_answer(assistant_id, conversation_id, body, state)
