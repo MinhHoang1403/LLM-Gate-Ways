@@ -9,6 +9,8 @@ import tempfile
 _db_dir = tempfile.mkdtemp(prefix="llm-api-test-")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_db_dir}/test.db"
 os.environ["CORE_URL"] = "http://core-test"
+# Hai kho giả lập: kho đầu là kho mặc định khi nạp tài liệu
+os.environ["FILE_SEARCH_STORES"] = "fileSearchStores/x,fileSearchStores/y"
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402

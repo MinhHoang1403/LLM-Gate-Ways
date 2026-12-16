@@ -76,6 +76,8 @@ class Document(Base):
     topic: Mapped[str | None] = mapped_column(String(100))
     # Tên tài liệu trên Google dạng fileSearchStores/.../documents/...
     gemini_document_name: Mapped[str | None] = mapped_column(String(300), unique=True)
+    # Kho chứa tài liệu dạng fileSearchStores/...; ghi ngay lúc nạp (trước khi Google trả tên)
+    store: Mapped[str | None] = mapped_column(String(200))
     size_bytes: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(
         String(16), default="processing"

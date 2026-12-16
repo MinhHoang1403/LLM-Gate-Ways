@@ -65,9 +65,17 @@ export type DocumentItem = {
   id: string
   display_name: string
   topic: string | null
+  /** Kho chứa tài liệu dạng fileSearchStores/... */
+  store: string | null
   size_bytes: number
   status: DocumentStatus
   created_at: string
+}
+
+/** Một kho tài liệu (api/app/schemas.py, StoreOut) */
+export type StoreItem = {
+  name: string
+  display_name: string
 }
 
 export type SendMessageBody = {
@@ -149,10 +157,13 @@ export const api = {
   messages: (id: string) => request<Message[]>(`/api/conversations/${id}/messages`),
 
   documents: () => request<DocumentItem[]>('/api/documents'),
-  uploadDocument: (file: File, topic: string) => {
+  stores: () => request<StoreItem[]>('/api/documents/stores'),
+  /** `store` trống thì api nạp vào kho đầu tiên trong cấu hình */
+  uploadDocument: (file: File, topic: string, store: string | null) => {
     const form = new FormData()
     form.append('file', file)
     if (topic.trim()) form.append('topic', topic.trim())
+    if (store) form.append('store', store)
     return request<DocumentItem>('/api/documents', { method: 'POST', body: form })
   },
   deleteDocument: (id: string) => request<void>(`/api/documents/${id}`, { method: 'DELETE' }),

@@ -1,7 +1,8 @@
-"""Route quản lý tài liệu trên File Search store.
+"""Route quản lý tài liệu trên các kho File Search.
 
-GET    /api/documents        danh sách tài liệu
-POST   /api/documents        tải tài liệu lên (multipart: file, topic tùy chọn)
+GET    /api/documents        danh sách tài liệu (của mọi kho)
+GET    /api/documents/stores danh sách kho (tên trên Google, tên hiển thị)
+POST   /api/documents        tải tài liệu lên (multipart: file, topic tùy chọn, store tùy chọn)
 DELETE /api/documents/{id}   xóa tài liệu khỏi store và khỏi bảng
 
 Tải lên (kế hoạch mục 8.5): ghi bảng với status = processing, trả ngay;
@@ -23,9 +24,10 @@ from fastapi import (
 )
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.db import SessionDep, SessionLocal
 from app.models import Document
-from app.schemas import DocumentOut
+from app.schemas import DocumentOut, StoreOut
 from app.services import file_search
 
 logger = logging.getLogger(__name__)
@@ -42,13 +44,35 @@ async def list_documents(session: SessionDep):
     return result.all()
 
 
+@router.get("/stores", response_model=list[StoreOut])
+async def list_stores():
+    """Các kho trong FILE_SEARCH_STORES, để trang Tài liệu cho chọn kho khi nạp."""
+    if not get_settings().stores:
+        return []
+    return await file_search.list_stores()
+
+
+def resolve_store(store: str | None) -> str:
+    """Kho để nạp tài liệu: kho người dùng chọn (phải có trong cấu hình) hoặc kho đầu tiên."""
+    configured = get_settings().stores
+    if not configured:
+        raise HTTPException(status_code=400, detail="Chưa cấu hình FILE_SEARCH_STORES trong .env.")
+    if not store:
+        return configured[0]
+    if store not in configured:
+        raise HTTPException(status_code=400, detail="Kho tài liệu không có trong cấu hình.")
+    return store
+
+
 @router.post("", response_model=DocumentOut, status_code=202)
 async def upload_document(
     background: BackgroundTasks,
     file: UploadFile,
     session: SessionDep,
     topic: Annotated[str | None, Form()] = None,
+    store: Annotated[str | None, Form()] = None,
 ):
+    target = resolve_store(store)
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="File trống.")
@@ -57,6 +81,7 @@ async def upload_document(
     doc = Document(
         display_name=file.filename or "tai-lieu",
         topic=(topic or "").strip() or None,
+        store=target,
         size_bytes=len(content),
         status="processing",
     )
@@ -74,7 +99,7 @@ async def process_upload(document_id: uuid.UUID, content: bytes) -> None:
             return
         try:
             doc.gemini_document_name = await file_search.upload(
-                content, doc.display_name, doc.topic
+                content, doc.display_name, doc.topic, doc.store
             )
             doc.status = "ready"
         except Exception:
@@ -102,18 +127,26 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep):
 
 
 async def sync_with_store() -> None:
-    """Chạy khi khởi động: thêm vào bảng các tài liệu đã có trên store
-    (ví dụ nạp ở bước 0), và đánh dấu failed các tài liệu kẹt ở processing
-    do api khởi động lại giữa chừng."""
+    """Chạy khi khởi động: thêm vào bảng các tài liệu đã có trên các kho
+    (ví dụ nạp ở bước 0), ghi kho cho tài liệu cũ chưa có (trước khi có nhiều kho),
+    và đánh dấu failed các tài liệu kẹt ở processing do api khởi động lại giữa chừng."""
     store_docs = await file_search.list_documents()
     async with SessionLocal() as session:
         known = set((await session.scalars(select(Document.gemini_document_name))).all())
+        no_store = await session.scalars(
+            select(Document).where(
+                Document.store.is_(None), Document.gemini_document_name.is_not(None)
+            )
+        )
+        for doc in no_store:
+            doc.store = file_search.store_of(doc.gemini_document_name)
         for d in store_docs:
             if d.name not in known:
                 session.add(
                     Document(
                         display_name=d.display_name,
                         topic=d.topic,
+                        store=d.store,
                         gemini_document_name=d.name,
                         size_bytes=d.size_bytes,
                         status="ready",

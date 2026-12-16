@@ -5,9 +5,10 @@ from app.services import file_search
 
 
 async def test_upload_then_ready(client, monkeypatch):
-    async def fake_upload(content, filename, topic):
+    async def fake_upload(content, filename, topic, store):
         assert content == b"noi dung"
         assert topic == "doi-tra"
+        assert store == "fileSearchStores/x", "không chọn kho thì nạp vào kho đầu tiên"
         return "fileSearchStores/x/documents/abc"
 
     monkeypatch.setattr(file_search, "upload", fake_upload)
@@ -22,6 +23,24 @@ async def test_upload_then_ready(client, monkeypatch):
     listed = (await client.get("/api/documents")).json()
     assert listed[0]["status"] == "ready"
     assert listed[0]["display_name"] == "chinh-sach.md"
+    assert listed[0]["store"] == "fileSearchStores/x"
+
+
+async def test_upload_to_chosen_store(client, monkeypatch):
+    stores_used: list[str] = []
+
+    async def fake_upload(content, filename, topic, store):
+        stores_used.append(store)
+        return f"{store}/documents/abc"
+
+    monkeypatch.setattr(file_search, "upload", fake_upload)
+    file = {"file": ("a.md", b"x", "text/markdown")}
+    resp = await client.post("/api/documents", files=file, data={"store": "fileSearchStores/y"})
+    assert resp.status_code == 202
+    assert stores_used == ["fileSearchStores/y"]
+    # Kho không có trong cấu hình thì từ chối, không nạp nhầm chỗ
+    resp = await client.post("/api/documents", files=file, data={"store": "fileSearchStores/z"})
+    assert resp.status_code == 400
 
 
 async def test_upload_failure_marks_failed(client, monkeypatch):
@@ -59,14 +78,35 @@ async def test_delete_removes_from_store(client, monkeypatch):
 
 async def test_sync_adds_store_documents_once(client, monkeypatch):
     async def fake_list():
-        return [file_search.StoreDocument("fileSearchStores/x/documents/a", "a.md", 10, "size")]
+        return [
+            file_search.StoreDocument(
+                "fileSearchStores/x/documents/a", "a.md", 10, "size", "fileSearchStores/x"
+            ),
+            file_search.StoreDocument(
+                "fileSearchStores/y/documents/b", "b.md", 5, None, "fileSearchStores/y"
+            ),
+        ]
 
     monkeypatch.setattr(file_search, "list_documents", fake_list)
     await documents.sync_with_store()
     await documents.sync_with_store()
     listed = (await client.get("/api/documents")).json()
-    assert len(listed) == 1
-    assert listed[0]["topic"] == "size"
+    assert len(listed) == 2
+    assert {d["display_name"]: d["store"] for d in listed} == {
+        "a.md": "fileSearchStores/x",
+        "b.md": "fileSearchStores/y",
+    }
+
+
+def test_store_list_from_settings():
+    from app.config import Settings
+
+    s = Settings(
+        database_url="x",
+        file_search_stores=" fileSearchStores/a,, fileSearchStores/b,fileSearchStores/a ",
+    )
+    assert s.stores == ["fileSearchStores/a", "fileSearchStores/b"]
+    assert file_search.store_of("fileSearchStores/a/documents/d1") == "fileSearchStores/a"
 
 
 def test_guess_mime():

@@ -3,4 +3,5 @@
  */
 export const CONVERSATIONS_KEY = ['conversations']
 export const DOCUMENTS_KEY = ['documents']
+export const STORES_KEY = ['stores']
 export const MODELS_KEY = ['models']

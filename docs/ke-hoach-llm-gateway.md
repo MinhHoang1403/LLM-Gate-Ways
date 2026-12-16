@@ -86,7 +86,7 @@ flowchart TD
 
 ### 3.1. Lưu
 
-1. Một **File Search store** (một "thư mục" trên Google, tên `fileSearchStores/abc123`), tạo một lần ở bước 0, ghi vào `.env` (`FILE_SEARCH_STORE`).
+1. Một **File Search store** (một "thư mục" trên Google, tên `fileSearchStores/abc123`), tạo một lần ở bước 0, ghi vào `.env` (`FILE_SEARCH_STORES`, có thể nhiều kho cách nhau bằng dấu phẩy; chế độ Tài liệu tìm trong tất cả).
 2. Tải tài liệu lên qua **trang Tài liệu** trên giao diện (khối api gọi google-genai).
 3. Google tự chia đoạn, tạo embedding (dạng số biểu diễn ý nghĩa để tìm theo nghĩa), lưu lại đến khi xóa.
 4. Sửa tài liệu = xóa bản cũ + tải bản mới.

@@ -27,7 +27,11 @@ pub struct Turn {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tool {
     None,
-    FileSearch { store: String },
+    /// Tìm trong tất cả các kho cùng lúc: Gemini tự chọn đoạn liên quan ở bất kỳ kho nào
+    /// (gọi thật 16/12/2026: trích đúng file ở đúng kho).
+    FileSearch {
+        stores: Vec<String>,
+    },
     GoogleSearch,
 }
 

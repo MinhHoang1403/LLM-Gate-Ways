@@ -1,14 +1,16 @@
 """Quản lý tài liệu trên File Search store của Gemini.
 
-Việc của file này: tải file lên store (kèm metadata chủ đề), chờ Google xử lý xong,
-liệt kê và xóa tài liệu. Dùng thư viện chính thức google-genai:
+Việc của file này: tải file lên một kho (kèm metadata chủ đề), chờ Google xử lý xong,
+liệt kê tài liệu của mọi kho, xóa tài liệu, đọc tên hiển thị của các kho.
+Danh sách kho đọc từ FILE_SEARCH_STORES trong .env. Dùng thư viện chính thức google-genai:
 https://aistudio.google.com/docs/file-search
 
 Tên hàm, tham số đã kiểm bằng lời gọi thật với google-genai 3.10 (CLAUDE.md, điểm 6.6):
 - `upload_to_file_search_store(file=..., file_search_store_name=...,
   config={display_name, mime_type, custom_metadata})` giữ được tên file
   (cách `files.upload` + `import_file` làm mất tên);
-- `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`.
+- `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`;
+- `file_search_stores.get(name=...)` trả `display_name` của kho.
 """
 
 import asyncio
@@ -38,17 +40,44 @@ class StoreDocument:
     display_name: str
     size_bytes: int
     topic: str | None
+    store: str
+
+
+@dataclass
+class StoreInfo:
+    name: str
+    display_name: str
 
 
 def _client() -> genai.Client:
     return genai.Client(api_key=get_settings().gemini_api_key)
 
 
-def _store() -> str:
-    store = get_settings().file_search_store
-    if not store:
-        raise FileSearchError("Chưa cấu hình FILE_SEARCH_STORE trong .env.")
-    return store
+def stores() -> list[str]:
+    """Các kho đã cấu hình; chưa có kho nào thì báo lỗi rõ ràng."""
+    names = get_settings().stores
+    if not names:
+        raise FileSearchError("Chưa cấu hình FILE_SEARCH_STORES trong .env.")
+    return names
+
+
+def store_of(document_name: str) -> str:
+    """Kho chứa tài liệu, lấy từ tên dạng fileSearchStores/<kho>/documents/<tài liệu>."""
+    return document_name.split("/documents/", 1)[0]
+
+
+async def list_stores() -> list[StoreInfo]:
+    """Tên hiển thị của từng kho; không đọc được thì dùng tên kho trên Google."""
+    client = _client().aio
+    result: list[StoreInfo] = []
+    for name in stores():
+        try:
+            store = await client.file_search_stores.get(name=name)
+            label = store.display_name or name
+        except Exception:
+            label = name
+        result.append(StoreInfo(name=name, display_name=label))
+    return result
 
 
 def guess_mime(filename: str) -> str:
@@ -58,14 +87,14 @@ def guess_mime(filename: str) -> str:
     return mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
 
-async def upload(content: bytes, filename: str, topic: str | None) -> str:
-    """Tải file lên store, chờ xử lý xong, trả tên tài liệu trên Google."""
+async def upload(content: bytes, filename: str, topic: str | None, store: str) -> str:
+    """Tải file lên kho `store`, chờ xử lý xong, trả tên tài liệu trên Google."""
     config: dict = {"display_name": filename, "mime_type": guess_mime(filename)}
     if topic:
         config["custom_metadata"] = [{"key": "topic", "string_value": topic}]
     client = _client().aio
     op = await client.file_search_stores.upload_to_file_search_store(
-        file=io.BytesIO(content), file_search_store_name=_store(), config=config
+        file=io.BytesIO(content), file_search_store_name=store, config=config
     )
     waited = 0
     while not op.done:
@@ -82,9 +111,16 @@ async def upload(content: bytes, filename: str, topic: str | None) -> str:
 
 
 async def list_documents() -> list[StoreDocument]:
-    """Tài liệu đang có trên store (dùng để đồng bộ với bảng documents)."""
+    """Tài liệu đang có trên mọi kho (dùng để đồng bộ với bảng documents)."""
     client = _client().aio
-    pager = await client.file_search_stores.documents.list(parent=_store())
+    docs: list[StoreDocument] = []
+    for store in stores():
+        docs.extend(await _list_store(client, store))
+    return docs
+
+
+async def _list_store(client, store: str) -> list[StoreDocument]:
+    pager = await client.file_search_stores.documents.list(parent=store)
     docs: list[StoreDocument] = []
     async for d in pager:
         topic = next((m.string_value for m in d.custom_metadata or [] if m.key == "topic"), None)
@@ -94,6 +130,7 @@ async def list_documents() -> list[StoreDocument]:
                 display_name=d.display_name or d.name or "",
                 size_bytes=int(d.size_bytes or 0),
                 topic=topic,
+                store=store,
             )
         )
     return docs

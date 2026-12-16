@@ -182,3 +182,10 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - web: nút sửa nhanh "Tắt Tìm web và thử lại", "Dùng model mặc định và thử lại" (chỉ hiện ngay lúc lỗi, không hiện khi mở lại).
   - Còn lại: 3.8 Flash lúc quá tải nặng có thể chờ hết 90 giây rồi báo hết thời gian chờ (câu báo nay nói rõ do quá tải hoặc mức suy luận).
 - **16/12/2026** · Thử chọn kho tài liệu (chưa đưa vào code): tạo store thử "nội bộ nhân viên" (2 tài liệu giả lập, đã xóa sau khi thử), 20 câu hỏi. Router (Flash-Lite, suy luận minimal, `response_format` JSON) chọn đúng kho 19/20, thêm ~3,2 giây và ~265 token mỗi câu. Trích đúng file: router rồi tìm 18/20, luôn tìm cả hai kho 19/20. Với 2 kho, router không chính xác hơn mà chậm hơn và tốn gấp đôi lượt gọi; router chọn sai kho thì báo không có (câu "Hoàn tiền tối đa bao nhiêu?"), cần bước dự phòng tìm tất cả kho.
+- **16/12/2026** · Nhiều kho tài liệu, chế độ Tài liệu tìm trong tất cả (chủ dự án chọn sau khi thử router):
+  - `.env`: `FILE_SEARCH_STORE` đổi thành `FILE_SEARCH_STORES` (cách nhau bằng dấu phẩy; kho đầu là mặc định khi nạp).
+  - core: `Tool::FileSearch { stores }` gửi cả danh sách trong `file_search_store_names`; 28 test.
+  - api: cột `documents.store` (migration `ace28908c46c`, tài liệu cũ được ghi kho lúc khởi động), `GET /api/documents/stores` (tên hiển thị lấy từ Google), nạp vào kho đã chọn, kho lạ trả 400; đồng bộ tài liệu của mọi kho; 23 test.
+  - web: ô chọn Kho và tên kho dưới tên tệp khi có từ hai kho. Lần đầu làm thành cột riêng thì bảng tràn, nút Xóa bị đẩy ra ngoài; đổi thành dòng phụ.
+  - Thử thật với kho thử thứ hai (đã xóa sau khi thử): 3 câu hỏi trích đúng file ở đúng kho, nạp vào kho đã chọn, xóa tài liệu, điện thoại không tràn.
+
