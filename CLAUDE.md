@@ -120,7 +120,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ✅ | 6 file shop thời trang giả lập "Thời Trang Mây" |
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | core: config, provider, gemini + test, answer, route | ✅ | 23 test qua, clippy sạch; gọi thật: docs, hỏi tiếp, hỏi lại, không có, chặn, chat stream đúng; tìm web báo lỗi 429 rõ ràng |
-| 2 | api: config, db, models + migration, routers, core_client, file_search | ⬜ | |
+| 2 | api: config, db, models + migration, routers, core_client, file_search | ✅ | 18 test qua (SQLite + lõi giả lập), ruff sạch; file_search đọc store thật. Chạy với Postgres + core thật kiểm ở bước 4 |
 | 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ⬜ | |
 | 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ⬜ | |
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ⬜ | |
@@ -150,3 +150,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
 - **16/12/2026** · Bỏ đăng nhập theo yêu cầu chủ dự án: xóa `api/app/routers/auth.py`, `api/app/security.py`; bỏ APP_PASSWORD, API_KEY, SESSION_SECRET khỏi `.env` và `.env.example`; bỏ itsdangerous khỏi kế hoạch; cổng `web` chỉ mở trên `127.0.0.1:8080` để người khác trong mạng không dùng được hạn mức Gemini. Đăng nhập chuyển vào mục "Sau MVP".
 - **16/12/2026** · Bước 0: soạn 6 tài liệu giả lập shop "Thời Trang Mây"; tạo File Search store, nạp bằng `upload_to_file_search_store` (có `display_name`, metadata `topic`); gọi thật Interactions API, lưu fixtures; đóng các điểm 6.6. Gemini thỉnh thoảng trả 503 quá tải giữa stream (đã lưu fixture lỗi). Google Search và 3.1 Pro bị 429 ở gói miễn phí.
 - **16/12/2026** · Bước 1 (core): viết config, provider, gemini, answer, main. Câu chữ hiển thị và địa chỉ Interactions API đưa vào `config.toml` (`[messages]`, `[gemini]`). reqwest 0.13 đổi tên tính năng TLS, dùng mặc định (rustls). Gemini gói miễn phí giới hạn số lượt mỗi phút: gọi dồn dập sẽ gặp 429. Khi thử bằng curl trong Git Bash phải gửi body từ file UTF-8 (`--data-binary @file`), gõ thẳng tiếng Việt bị sai mã.
+- **16/12/2026** · Bước 2 (api): FastAPI 0.168, SQLAlchemy 2.1, google-genai 3.10. SSE bằng `EventSourceResponse` + `ServerSentEvent(raw_data=...)` (giữ nguyên tiếng Việt). Lưu câu trả lời trong `finally` có `anyio.CancelScope(shield=True)` để bấm Dừng vẫn lưu được phần chữ (`status = stopped`). Lịch sử chỉ gửi cặp hỏi–đáp đã `done`. Route SSE kiểm tra hội thoại bằng session riêng để không giữ kết nối Postgres suốt lúc stream. Migration sinh bằng autogenerate có lỗi `Text()` thiếu `sa.`, đã sửa. Khởi động thì đồng bộ bảng documents với store.

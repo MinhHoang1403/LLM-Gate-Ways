@@ -490,9 +490,10 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 ### 8.5. Tải tài liệu lên
 
 1. Nhận file, ghi bảng `documents` với `status = processing`.
-2. Tác vụ nền: `client.files.upload(...)` → `client.file_search_stores.import_file(..., config={"custom_metadata": [...]})` → chờ `operation.done` → lưu `gemini_document_name`, `status = ready` (lỗi thì `failed`).
+2. Tác vụ nền: `client.file_search_stores.upload_to_file_search_store(file, file_search_store_name, config={display_name, mime_type, custom_metadata})` → chờ `operation.done` → lưu `operation.response.document_name` vào `gemini_document_name`, `status = ready` (lỗi thì `failed`). (Cách `files.upload` + `import_file` làm mất tên file trên store, đã thử ở bước 0.)
 3. Trang Tài liệu tự làm mới để thấy trạng thái.
-4. Tên tham số chính xác của `documents.list/delete` kiểm tra ở bước 0.
+4. `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})` (đã xác nhận ở bước 0).
+5. Khi api khởi động: thêm vào bảng các tài liệu đã có trên store mà bảng chưa có (ví dụ nạp ở bước 0); tài liệu kẹt `processing` (api khởi động lại giữa chừng) chuyển `failed`.
 
 ---
 
