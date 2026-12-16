@@ -105,7 +105,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 |---|---|---|---|
 | – | Khung dự án 4 khối, `CLAUDE.md`, `rules.md`, `compose.yaml` | ✅ | File code chỉ có chú thích mô tả, chưa có logic; Dockerfile mới ghi cách build |
 | – | Repo GitHub, Git | ✅ | |
-| 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | 🔄 | Công cụ đã cài đủ (xem "Môi trường"). Chưa có API key |
+| 0 | Cài công cụ; API key; tạo store, nạp tài liệu mẫu; gọi thử, lưu `core/tests/fixtures/`; đóng điểm 6.6 | 🔄 | Công cụ đã cài đủ (xem "Môi trường"). `.env` đã tạo, API key gọi được Gemini. Chưa tạo store, chưa gọi thử Interactions |
 | 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ⬜ | |
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | core: config, provider, gemini + test, answer, route | ⬜ | |
@@ -121,7 +121,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 - [ ] `system_instruction` được API chấp nhận
 - [ ] `generation_config.max_output_tokens` đúng vị trí
 - [ ] `store: false` được chấp nhận
-- [ ] Mã model thật (`GET /v1beta/models`) và mức suy luận mỗi model hỗ trợ
+- [ ] Mã model thật (`GET /v1beta/models`) và mức suy luận mỗi model hỗ trợ — *mã model đã xác nhận 16/12/2026: `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-3.1-pro-preview` có trong danh sách; còn mức suy luận từng model*
 - [ ] Google Search chạy ở gói miễn phí không
 - [ ] Trích dẫn file có xuất hiện khi stream không (không chặn MVP)
 - [ ] Tên tham số `file_search_stores.documents.list/delete` trong google-genai
@@ -135,3 +135,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
 - **16/12/2026** · Tạo repo GitHub `MinhHoang1403/LLM-Gate-Ways` (Public), nối `origin`, push lên `main`.
 - **16/12/2026** · Đổi kiến trúc theo yêu cầu chủ dự án: web React (trang chat giống ChatGPT, bỏ widget và trang shop), api FastAPI, core Rust, PostgreSQL, Docker Compose. `gateway/` → `core/` (bỏ lịch sử hội thoại khỏi core, chuyển sang api; `chat.rs` → `answer.rs`); `scripts/docs.py` → `api/app/services/file_search.py`; bỏ `demo/`. Viết lại kế hoạch MVP (bản 6). Sửa Caddyfile dùng `handle` vì `try_files` chạy trước `reverse_proxy` sẽ đổi `/api/*` thành `/index.html`.
 - **16/12/2026** · Cài môi trường hệ thống bằng winget: Visual Studio Build Tools 2026 (C++), Rust qua rustup (1.100.1), Python 3.12.10 (cho mọi người dùng). Dự án chuyển sang Python 3.12 (`requires-python`, `.python-version`, image `python:3.12-slim`). `cargo build`, `cargo clippy -- -D warnings`, `cargo fmt --check` qua trên khung core; sửa lỗi clippy `doc_lazy_continuation` (thêm dòng `//!` trống sau danh sách trong chú thích).
+- **16/12/2026** · Tạo `.env` từ `.env.example`: điền GEMINI_API_KEY; sinh ngẫu nhiên APP_PASSWORD, API_KEY, SESSION_SECRET, POSTGRES_PASSWORD (Python `secrets`). `.env` được `.gitignore` bỏ qua. Gọi `GET /v1beta/models` bằng key: thành công, 71 model; 3 model trong `core/config.toml` có thật.
