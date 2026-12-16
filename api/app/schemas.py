@@ -77,6 +77,8 @@ class SendMessage(BaseModel):
     thinking_level: str | None = None
     # Bật sẵn (rules.md 3.1).
     web_search: bool = True
+    # Nút Tạo lại: trả lời lại câu hỏi cuối thay cho câu trả lời cũ, không lưu câu hỏi mới.
+    regenerate: bool = False
 
 
 class DocumentOut(BaseModel):

@@ -151,7 +151,7 @@ Core gửi câu hỏi + tên store → Google tìm đoạn liên quan → model 
 
 | Có | Để sau |
 |---|---|
-| Trang chat giống ChatGPT: thanh hội thoại, stream, Markdown, code, dừng, tạo lại, sao chép, sáng/tối | Đính kèm ảnh, file vào tin nhắn |
+| Trang chat giống ChatGPT: thanh hội thoại, stream, Markdown, code, dừng, tạo lại, sao chép; giao diện sáng nền trắng | Đính kèm ảnh, file vào tin nhắn |
 | Chọn model + mức suy luận; chế độ Tài liệu / Chat tự do; công tắc Tìm web | Tự chọn model theo câu hỏi |
 | Trang Tài liệu: tải lên, danh sách, xóa | Nhiều store, nhiều doanh nghiệp |
 | Không đăng nhập; chỉ mở trên máy mình (`127.0.0.1`) | Đăng nhập, tài khoản người dùng, phân quyền, khóa API cho hệ thống khác |
@@ -504,7 +504,7 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 | Thư viện | Vai trò |
 |---|---|
 | React 19 + TypeScript + Vite | Khung ứng dụng; tạo bằng `npm create vite@latest -- --template react-ts` (cần Node 20.19+ hoặc 22.12+) |
-| Tailwind CSS + shadcn/ui | Giao diện, theme sáng/tối |
+| Tailwind CSS + shadcn/ui | Giao diện (chỉ theme sáng, nền trắng; màu, font ghi ở `web/DESIGN.md`) |
 | assistant-ui | Khung chat: danh sách tin nhắn, ô nhập, stream, tự cuộn, Markdown, code, sao chép, tạo lại, dừng. Nối backend riêng bằng `LocalRuntime` + `ChatModelAdapter` (một hàm gọi `fetch` tới api) |
 | eventsource-parser | Đọc SSE từ `fetch` + `ReadableStream` (vì `EventSource` chỉ hỗ trợ GET) |
 | TanStack Query | Lấy và làm mới danh sách hội thoại, tài liệu, model |
@@ -516,7 +516,7 @@ MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ t
 
 | Phần | Nội dung |
 |---|---|
-| Thanh bên trái | Nút "Cuộc trò chuyện mới"; danh sách hội thoại (đổi tên, xóa); mục "Tài liệu"; nút sáng/tối; thu gọn được trên điện thoại |
+| Thanh bên trái | Nút "Cuộc trò chuyện mới"; danh sách hội thoại (đổi tên, xóa); mục "Tài liệu"; thu gọn được trên điện thoại. Không có chế độ tối (chủ dự án yêu cầu 16/12/2026) |
 | Khung giữa | Tin nhắn Markdown, code tô màu + nút sao chép; chữ chạy dần; trạng thái "Đang tìm trong tài liệu..."; nút Dừng, Tạo lại, Sao chép |
 | Ô nhập | Tự giãn; Enter gửi, Shift+Enter xuống dòng; chọn model, mức suy luận (đổi theo model); chọn chế độ Tài liệu / Chat tự do; công tắc Tìm web |
 | Dưới câu trả lời | Thẻ nguồn: "📄 chinh-sach-doi-tra.md · tr.3" hoặc "🌐 tiêu đề trang" (mở tab mới, `rel="noopener"`), Search Suggestions chèn nguyên văn trong khung riêng; dòng nhỏ: model · mức suy luận · thời gian · token |

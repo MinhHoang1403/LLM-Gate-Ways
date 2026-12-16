@@ -208,6 +208,59 @@ def sse(event: str, data: dict[str, Any]) -> ServerSentEvent:
     return ServerSentEvent(event=event, raw_data=json.dumps(data, ensure_ascii=False))
 
 
+async def prepare_turn(
+    session: AsyncSession, conversation_id: uuid.UUID, body: SendMessage, turns: int
+) -> tuple[Message, list[dict[str, str]]]:
+    """Chuẩn bị một lượt hỏi: trả câu hỏi cần trả lời và lịch sử gửi kèm.
+
+    - Bình thường: lưu câu hỏi mới.
+    - `regenerate` (nút Tạo lại): xóa câu trả lời sau câu hỏi cuối và trả lời lại câu hỏi đó,
+      không lưu câu hỏi trùng.
+    """
+    last_user = None
+    if body.regenerate:
+        recent = (
+            await session.scalars(
+                select(Message)
+                .where(Message.conversation_id == conversation_id)
+                .order_by(Message.created_at.desc(), Message.role)
+            )
+        ).all()
+        for msg in recent:
+            if msg.role == "user":
+                last_user = msg
+                break
+            await session.delete(msg)
+        await session.flush()
+
+    # Lịch sử lấy sau khi xóa: câu hỏi cuối chưa có câu trả lời nên không lọt vào lịch sử.
+    history = await recent_history(session, conversation_id, turns)
+    current = await session.get(Conversation, conversation_id)
+    if current is not None:
+        current.updated_at = datetime.now(UTC)
+    if last_user is not None:
+        return last_user, history
+
+    count = await session.scalar(
+        select(func.count()).select_from(Message).where(Message.conversation_id == conversation_id)
+    )
+    user_msg = Message(
+        conversation_id=conversation_id,
+        role="user",
+        content=body.message,
+        mode=body.mode,
+        model=body.model,
+        thinking_level=body.thinking_level,
+        status="done",
+    )
+    session.add(user_msg)
+    # Tin nhắn đầu tiên: tiêu đề = 60 ký tự đầu câu hỏi (không gọi thêm LLM).
+    if current is not None and count == 0 and current.title == DEFAULT_TITLE:
+        current.title = " ".join(body.message.split())[:TITLE_CHARS]
+    await session.flush()
+    return user_msg, history
+
+
 @router.post("/{conversation_id}/messages", response_class=EventSourceResponse)
 async def send_message(
     body: SendMessage,
@@ -216,28 +269,9 @@ async def send_message(
     """Gửi tin nhắn, trả SSE (kế hoạch mục 8.3)."""
     settings = get_settings()
     async with SessionLocal() as session:
-        history = await recent_history(session, conversation_id, settings.history_turns)
-        count = await session.scalar(
-            select(func.count())
-            .select_from(Message)
-            .where(Message.conversation_id == conversation_id)
+        user_msg, history = await prepare_turn(
+            session, conversation_id, body, settings.history_turns
         )
-        user_msg = Message(
-            conversation_id=conversation_id,
-            role="user",
-            content=body.message,
-            mode=body.mode,
-            model=body.model,
-            thinking_level=body.thinking_level,
-            status="done",
-        )
-        session.add(user_msg)
-        current = await session.get(Conversation, conversation_id)
-        if current is not None:
-            # Tin nhắn đầu tiên: tiêu đề = 60 ký tự đầu câu hỏi (không gọi thêm LLM).
-            if count == 0 and current.title == DEFAULT_TITLE:
-                current.title = " ".join(body.message.split())[:TITLE_CHARS]
-            current.updated_at = datetime.now(UTC)
         await session.commit()
 
     assistant_id = uuid.uuid4()
@@ -252,7 +286,7 @@ async def send_message(
 
     payload = {
         "mode": body.mode,
-        "message": body.message,
+        "message": user_msg.content,
         "history": history,
         "model": body.model,
         "thinking_level": body.thinking_level,
