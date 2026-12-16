@@ -16,5 +16,5 @@ Cấu trúc dự kiến trong `src/`:
 |---|---|
 | `components/chat/` | Khung hội thoại, tin nhắn, ô nhập, ô chọn model và mức suy luận, thẻ nguồn |
 | `components/sidebar/` | Danh sách hội thoại, nút cuộc trò chuyện mới |
-| `pages/` | Trang đăng nhập, trang chat, trang tài liệu |
+| `pages/` | Trang chat, trang tài liệu |
 | `lib/api.ts` | Hàm gọi khối api, đọc SSE |

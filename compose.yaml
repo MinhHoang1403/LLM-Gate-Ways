@@ -1,18 +1,19 @@
 # Chạy toàn bộ hệ thống: docker compose up --build
 # Khi phát triển: docker compose watch (sửa code là container tự cập nhật).
-# Chỉ khối web mở cổng ra ngoài; api, core, db chỉ nằm trong mạng nội bộ của Docker.
+# Chỉ khối web mở cổng, và chỉ trên máy này (127.0.0.1) vì trang chat không có đăng nhập;
+# api, core, db chỉ nằm trong mạng nội bộ của Docker.
 # Các Dockerfile được viết ở bước 4 của kế hoạch (docs/ke-hoach-llm-gateway.md mục 10).
 
 services:
-  # Trang chat React + Caddy (cổng duy nhất mở ra ngoài)
+  # Trang chat React + Caddy (cổng duy nhất, chỉ mở trên máy này)
   web:
     build: ./web
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - api
 
-  # Backend FastAPI: hội thoại, tài liệu, xác thực
+  # Backend FastAPI: hội thoại, tin nhắn, tài liệu
   api:
     build: ./api
     env_file: .env

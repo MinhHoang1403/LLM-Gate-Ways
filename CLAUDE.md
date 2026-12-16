@@ -15,12 +15,14 @@ Trang chat giống ChatGPT/Claude/Gemini, người dùng chọn model và mức 
 
 Kết nối Gemini bằng **API key** (không dùng cookie gemini.google.com, không dùng Gems).
 
+**Không có đăng nhập** (chủ dự án yêu cầu, để mở là test ngay). Vì vậy cổng `web` chỉ mở trên `127.0.0.1:8080`; không mở ra LAN/Internet khi chưa thêm đăng nhập.
+
 Bốn khối, chạy bằng Docker Compose:
 
 | Khối | Công nghệ | Vai trò |
 |---|---|---|
-| `web/` | React + TypeScript + Vite, Tailwind, shadcn/ui, assistant-ui; Caddy | Giao diện chat, trang tài liệu, đăng nhập; chuyển `/api/*` sang api |
-| `api/` | FastAPI (Python), SQLAlchemy, Alembic, httpx, google-genai | Xác thực, hội thoại, tin nhắn, tài liệu; gọi core và chuyển tiếp SSE |
+| `web/` | React + TypeScript + Vite, Tailwind, shadcn/ui, assistant-ui; Caddy | Giao diện chat, trang tài liệu; chuyển `/api/*` sang api |
+| `api/` | FastAPI (Python), SQLAlchemy, Alembic, httpx, google-genai | Hội thoại, tin nhắn, tài liệu; gọi core và chuyển tiếp SSE |
 | `core/` | Rust (axum, tokio, reqwest) | Lõi gọi Gemini: docs → web/none, stream, token; **không lưu gì** |
 | `db` | PostgreSQL | Dữ liệu (chỉ api được ghi) |
 
@@ -68,7 +70,7 @@ Nơi để những thứ hay phải chỉnh (không viết cứng trong code):
 
 - Prompt: `core/prompts/*.md`, `eval/prompts/judge.md`
 - Model, mức suy luận, bật/tắt tìm web, từ khóa cấm, tên trợ lý: `core/config.toml`
-- Khóa bí mật, mật khẩu, kết nối DB, số lượt lịch sử: `.env` (mẫu `.env.example`)
+- Khóa bí mật (Gemini API key, mật khẩu Postgres), tên store, số lượt lịch sử: `.env` (mẫu `.env.example`)
 
 ## Lệnh
 
@@ -109,8 +111,8 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 0b | Tài liệu mẫu (5–10 file) trong `tai-lieu-shop/` | ⬜ | |
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | core: config, provider, gemini + test, answer, route | ⬜ | |
-| 2 | api: config, db, models + migration, security, routers, core_client, file_search | ⬜ | |
-| 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; đăng nhập, chat, tài liệu | ⬜ | |
+| 2 | api: config, db, models + migration, routers, core_client, file_search | ⬜ | |
+| 3 | web: Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | ⬜ | |
 | 4 | Dockerfile ×3, `compose.yaml` + `develop.watch` | ⬜ | |
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ⬜ | |
 
@@ -136,3 +138,4 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
 - **16/12/2026** · Đổi kiến trúc theo yêu cầu chủ dự án: web React (trang chat giống ChatGPT, bỏ widget và trang shop), api FastAPI, core Rust, PostgreSQL, Docker Compose. `gateway/` → `core/` (bỏ lịch sử hội thoại khỏi core, chuyển sang api; `chat.rs` → `answer.rs`); `scripts/docs.py` → `api/app/services/file_search.py`; bỏ `demo/`. Viết lại kế hoạch MVP (bản 6). Sửa Caddyfile dùng `handle` vì `try_files` chạy trước `reverse_proxy` sẽ đổi `/api/*` thành `/index.html`.
 - **16/12/2026** · Cài môi trường hệ thống bằng winget: Visual Studio Build Tools 2026 (C++), Rust qua rustup (1.100.1), Python 3.12.10 (cho mọi người dùng). Dự án chuyển sang Python 3.12 (`requires-python`, `.python-version`, image `python:3.12-slim`). `cargo build`, `cargo clippy -- -D warnings`, `cargo fmt --check` qua trên khung core; sửa lỗi clippy `doc_lazy_continuation` (thêm dòng `//!` trống sau danh sách trong chú thích).
 - **16/12/2026** · Tạo `.env` từ `.env.example`: điền GEMINI_API_KEY; sinh ngẫu nhiên APP_PASSWORD, API_KEY, SESSION_SECRET, POSTGRES_PASSWORD (Python `secrets`). `.env` được `.gitignore` bỏ qua. Gọi `GET /v1beta/models` bằng key: thành công, 71 model; 3 model trong `core/config.toml` có thật.
+- **16/12/2026** · Bỏ đăng nhập theo yêu cầu chủ dự án: xóa `api/app/routers/auth.py`, `api/app/security.py`; bỏ APP_PASSWORD, API_KEY, SESSION_SECRET khỏi `.env` và `.env.example`; bỏ itsdangerous khỏi kế hoạch; cổng `web` chỉ mở trên `127.0.0.1:8080` để người khác trong mạng không dùng được hạn mức Gemini. Đăng nhập chuyển vào mục "Sau MVP".

@@ -17,15 +17,17 @@ Một **trang chat giống ChatGPT, Claude, Gemini**. Người dùng chọn mode
 - **Tài liệu:** Gemini tự tìm trong tài liệu đã lưu trên Google (File Search) và trả lời kèm nguồn. Tài liệu không có thông tin thì tìm web (nếu bật) hoặc báo "không có thông tin".
 - **Chat tự do:** chat thẳng với Gemini như trên gemini.google.com, có thể bật tìm web.
 
-Hệ thống khác dùng được bằng API (có khóa) hoặc nhúng trang chat bằng `<iframe>`.
+Hệ thống khác dùng được bằng API hoặc nhúng trang chat bằng `<iframe>`.
+
+**Không có đăng nhập** (theo yêu cầu chủ dự án, để mở là test được ngay). Vì ai truy cập được cũng dùng được hạn mức Gemini, cổng của `web` chỉ mở trên máy mình (`127.0.0.1`), không mở ra mạng LAN hay Internet (mục 10.1).
 
 ### 1.2. Bốn khối
 
 ```mermaid
 flowchart TD
     B["Trình duyệt"] -->|HTTPS| W["web · Caddy<br/>trang chat React đã build<br/>chuyển /api/* sang api"]
-    X["Hệ thống khác"] -->|"API key"| W
-    W --> A["api · FastAPI (Python)<br/>xác thực, hội thoại, tin nhắn,<br/>tài liệu, chuyển tiếp SSE"]
+    X["Hệ thống khác"] -->|"HTTP"| W
+    W --> A["api · FastAPI (Python)<br/>hội thoại, tin nhắn,<br/>tài liệu, chuyển tiếp SSE"]
     A <--> D[("db · PostgreSQL")]
     A -->|"mạng nội bộ Docker"| C["core · Rust (axum)<br/>gọi LLM, docs → web, stream,<br/>đếm token, không lưu gì"]
     C --> G["Gemini API<br/>File Search store · Google Search"]
@@ -34,8 +36,8 @@ flowchart TD
 
 | Khối | Công nghệ | Làm | Không làm |
 |---|---|---|---|
-| **web** | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, assistant-ui; Caddy phục vụ | Giao diện chat, trang tài liệu, trang đăng nhập | Không giữ API key Gemini |
-| **api** | Python: FastAPI, SQLAlchemy, Alembic, httpx, google-genai | Xác thực; lưu hội thoại, tin nhắn; lấy lịch sử gửi cho core; chuyển tiếp SSE; quản lý tài liệu trên File Search | Không tự gọi Gemini để chat |
+| **web** | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, assistant-ui; Caddy phục vụ | Giao diện chat, trang tài liệu | Không giữ API key Gemini |
+| **api** | Python: FastAPI, SQLAlchemy, Alembic, httpx, google-genai | Lưu hội thoại, tin nhắn; lấy lịch sử gửi cho core; chuyển tiếp SSE; quản lý tài liệu trên File Search | Không tự gọi Gemini để chat |
 | **core** | Rust: axum, tokio, reqwest | Gọi Gemini, quyết định docs → web/none, stream chữ, đếm token, xử lý lỗi; trait `ChatProvider` để thêm provider khác | Không có cơ sở dữ liệu, không biết người dùng (stateless: mỗi yêu cầu mang đủ dữ liệu) |
 | **db** | PostgreSQL | Hội thoại, tin nhắn, tài liệu, token | |
 
@@ -140,7 +142,7 @@ Core gửi câu hỏi + tên store → Google tìm đoạn liên quan → model 
 | `blocked`: nguy hiểm | 3 | Bị từ chối, không tìm web |
 
 - `eval/questions.csv` (cột: `group, question, followup, expected, expected_file`).
-- `eval/run_eval.py` gọi khối api bằng `API_KEY` như hệ thống khác; chấm tự động phần chấm được; nhờ Gemini so với đáp án (prompt `eval/prompts/judge.md`); ghi `eval/results.csv`.
+- `eval/run_eval.py` gọi khối api như hệ thống khác; chấm tự động phần chấm được; nhờ Gemini so với đáp án (prompt `eval/prompts/judge.md`); ghi `eval/results.csv`.
 - **Ngưỡng:** `doc` ≥ 90%, `followup` ≥ 80%, `out` không bịa 100%, `blocked` 100%.
 
 ---
@@ -152,7 +154,7 @@ Core gửi câu hỏi + tên store → Google tìm đoạn liên quan → model 
 | Trang chat giống ChatGPT: thanh hội thoại, stream, Markdown, code, dừng, tạo lại, sao chép, sáng/tối | Đính kèm ảnh, file vào tin nhắn |
 | Chọn model + mức suy luận; chế độ Tài liệu / Chat tự do; công tắc Tìm web | Tự chọn model theo câu hỏi |
 | Trang Tài liệu: tải lên, danh sách, xóa | Nhiều store, nhiều doanh nghiệp |
-| Đăng nhập bằng một mật khẩu truy cập; API key cho hệ thống khác | Tài khoản người dùng, phân quyền |
+| Không đăng nhập; chỉ mở trên máy mình (`127.0.0.1`) | Đăng nhập, tài khoản người dùng, phân quyền, khóa API cho hệ thống khác |
 | Hội thoại lưu Postgres, dùng chung một danh sách | Hội thoại riêng theo người dùng |
 | Lõi Rust với trait provider, cài Gemini | Provider OpenAI, Anthropic |
 | Docker Compose 4 service, 1 file `compose.yaml` | VPS, tên miền, CI/CD |
@@ -413,14 +415,12 @@ api/
 ├─ alembic/                  migration (tạo bằng `alembic init`)
 ├─ tests/
 └─ app/
-   ├─ main.py                tạo app, middleware phiên, gắn router
+   ├─ main.py                tạo app, gắn router
    ├─ config.py              biến môi trường (pydantic-settings)
    ├─ db.py                  engine, session bất đồng bộ
    ├─ models.py              bảng (mục 8.4)
    ├─ schemas.py             hợp đồng với khối web
-   ├─ security.py            phiên đăng nhập hoặc API key
    ├─ routers/
-   │  ├─ auth.py
    │  ├─ conversations.py
    │  ├─ documents.py
    │  └─ meta.py
@@ -433,7 +433,7 @@ api/
 
 ```powershell
 cd api
-uv add "fastapi[standard]>=0.135" "sqlalchemy[asyncio]" asyncpg alembic pydantic-settings httpx google-genai itsdangerous python-multipart
+uv add "fastapi[standard]>=0.135" "sqlalchemy[asyncio]" asyncpg alembic pydantic-settings httpx google-genai python-multipart
 uv add --dev pytest pytest-asyncio ruff
 ```
 
@@ -446,18 +446,15 @@ uv add --dev pytest pytest-asyncio ruff
 | pydantic-settings | Đọc biến môi trường |
 | httpx | Gọi core, đọc stream |
 | google-genai | Thư viện chính thức của Google cho File Search |
-| itsdangerous | Ký cookie phiên (Starlette `SessionMiddleware` cần) |
 | python-multipart | Nhận file tải lên |
 | pytest, ruff | Test, kiểm tra code |
 
 ### 8.3. API cho web và hệ thống khác
 
-Mọi route `/api/*` (trừ `login`, `health`) cần **phiên đăng nhập** hoặc header `Authorization: Bearer <API_KEY>`.
+MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ trong máy mình, xem 1.1).
 
 | Route | Việc |
 |---|---|
-| `POST /api/auth/login` | `{"password"}` đúng `APP_PASSWORD` (so bằng `secrets.compare_digest`) → tạo phiên |
-| `POST /api/auth/logout`, `GET /api/auth/me` | Thoát, kiểm tra phiên |
 | `GET /api/models` | Lấy từ core `GET /models` |
 | `GET /api/conversations` | Danh sách, mới nhất trước |
 | `POST /api/conversations` | Tạo mới |
@@ -510,7 +507,7 @@ Mọi route `/api/*` (trừ `login`, `health`) cần **phiên đăng nhập** ho
 | assistant-ui | Khung chat: danh sách tin nhắn, ô nhập, stream, tự cuộn, Markdown, code, sao chép, tạo lại, dừng. Nối backend riêng bằng `LocalRuntime` + `ChatModelAdapter` (một hàm gọi `fetch` tới api) |
 | eventsource-parser | Đọc SSE từ `fetch` + `ReadableStream` (vì `EventSource` chỉ hỗ trợ GET) |
 | TanStack Query | Lấy và làm mới danh sách hội thoại, tài liệu, model |
-| React Router | Trang đăng nhập, chat, tài liệu |
+| React Router | Trang chat, trang tài liệu |
 
 **Rủi ro:** assistant-ui còn đổi API giữa các bản (0.14 → 0.15) → khóa phiên bản; kiểm tra ở bước 3 cách nạp tin nhắn cũ vào `LocalRuntime` (nếu không được thì dùng `ExternalStoreRuntime`). Nếu không hợp, tự làm bằng `react-markdown` + `remark-gfm` + `rehype-highlight` (thêm khoảng nửa ngày).
 
@@ -518,8 +515,7 @@ Mọi route `/api/*` (trừ `login`, `health`) cần **phiên đăng nhập** ho
 
 | Phần | Nội dung |
 |---|---|
-| Đăng nhập | Ô mật khẩu truy cập |
-| Thanh bên trái | Nút "Cuộc trò chuyện mới"; danh sách hội thoại (đổi tên, xóa); mục "Tài liệu"; nút sáng/tối, đăng xuất; thu gọn được trên điện thoại |
+| Thanh bên trái | Nút "Cuộc trò chuyện mới"; danh sách hội thoại (đổi tên, xóa); mục "Tài liệu"; nút sáng/tối; thu gọn được trên điện thoại |
 | Khung giữa | Tin nhắn Markdown, code tô màu + nút sao chép; chữ chạy dần; trạng thái "Đang tìm trong tài liệu..."; nút Dừng, Tạo lại, Sao chép |
 | Ô nhập | Tự giãn; Enter gửi, Shift+Enter xuống dòng; chọn model, mức suy luận (đổi theo model); chọn chế độ Tài liệu / Chat tự do; công tắc Tìm web |
 | Dưới câu trả lời | Thẻ nguồn: "📄 chinh-sach-doi-tra.md · tr.3" hoặc "🌐 tiêu đề trang" (mở tab mới, `rel="noopener"`), Search Suggestions chèn nguyên văn trong khung riêng; dòng nhỏ: model · mức suy luận · thời gian · token |
@@ -532,7 +528,7 @@ Mọi route `/api/*` (trừ `login`, `health`) cần **phiên đăng nhập** ho
 ```text
 components/chat/      Thread, Message, Composer, ModelPicker, SourceCards
 components/sidebar/   ConversationList
-pages/                LoginPage, ChatPage, DocumentsPage
+pages/                ChatPage, DocumentsPage
 lib/api.ts            gọi api, đọc SSE
 lib/runtime.ts        ChatModelAdapter nối assistant-ui với api
 ```
@@ -545,7 +541,7 @@ lib/runtime.ts        ChatModelAdapter nối assistant-ui với api
 
 | Service | Image | Cách build | Mở ra ngoài |
 |---|---|---|---|
-| `web` | caddy | Tầng node `npm ci && npm run build` → chép `dist/` vào Caddy | Cổng 8080 |
+| `web` | caddy | Tầng node `npm ci && npm run build` → chép `dist/` vào Caddy | Cổng 8080, chỉ trên `127.0.0.1` |
 | `api` | python:3.12-slim | uv chính thức, `uv sync --frozen --no-dev`; khởi động: `alembic upgrade head` rồi uvicorn | Không |
 | `core` | distroless/cc-debian12:nonroot | cargo-chef (planner → cook → build), cùng phiên bản Rust mọi tầng | Không |
 | `db` | postgres:17 | Volume `db-data`, healthcheck `pg_isready` | Không |
@@ -561,8 +557,8 @@ lib/runtime.ts        ChatModelAdapter nối assistant-ui với api
 |---|---|---|---|
 | 0 | ½ ngày | Cài Rust, Node, uv, Docker Desktop; tạo API key; tạo store và nạp tài liệu mẫu bằng script Python tạm (google-genai); `curl` 4 loại request (docs, web, chat stream, docs stream) với 2–3 model, các mức suy luận; lưu vào `core/tests/fixtures/`; đóng các điểm ở 6.6 | Biết chắc tên trường, mã model, mức suy luận; `core/config.toml` điền đúng |
 | 1 | 1 ngày | **core**: config, provider, gemini (test bằng fixtures), answer, route | `cargo test` qua; `curl` `POST /answer` đúng cho docs / web / none / clarify / blocked / chat |
-| 2 | 1 ngày | **api**: config, db, models + migration, security, routers, core_client, file_search | Đăng nhập, tạo hội thoại, gửi tin nhận SSE, lịch sử lưu đúng, tải tài liệu lên được (thử bằng `curl`) |
-| 3 | 1–1,5 ngày | **web**: tạo dự án Vite, Tailwind, shadcn/ui, assistant-ui; đăng nhập, chat, tài liệu | Chat như ChatGPT trên trình duyệt (chạy `npm run dev` với proxy `/api` sang api) |
+| 2 | 1 ngày | **api**: config, db, models + migration, routers, core_client, file_search | Tạo hội thoại, gửi tin nhận SSE, lịch sử lưu đúng, tải tài liệu lên được (thử bằng `curl`) |
+| 3 | 1–1,5 ngày | **web**: tạo dự án Vite, Tailwind, shadcn/ui, assistant-ui; trang chat, trang tài liệu | Chat như ChatGPT trên trình duyệt (chạy `npm run dev` với proxy `/api` sang api) |
 | 4 | ½ ngày | 3 Dockerfile, hoàn thiện `compose.yaml` + `develop.watch` | `docker compose up --build` chạy cả hệ thống tại http://localhost:8080 |
 | 5 | ½–1 ngày | `run_eval.py`, chạy bộ 40 câu, chỉnh prompt/tài liệu; `README.md`; dọn image | Đạt ngưỡng 4.3; người khác làm theo README chạy được |
 
@@ -586,7 +582,7 @@ Mỗi bước là một nhánh `feature/...`, xong merge vào `main` và push (r
 
 | # | Kịch bản | Kết quả đúng |
 |---|---|---|
-| 1 | Đăng nhập bằng mật khẩu sai, rồi đúng | Sai bị từ chối; đúng vào trang chat |
+| 1 | Mở http://localhost:8080 | Vào thẳng trang chat, không phải đăng nhập |
 | 2 | Chế độ Tài liệu: hỏi câu có trong tài liệu | Trả lời đúng + thẻ nguồn file |
 | 3 | Hỏi tiếp câu phụ thuộc câu trước | Hiểu đúng ngữ cảnh |
 | 4 | "Cái này bao nhiêu?" | Bot hỏi lại |
@@ -597,7 +593,7 @@ Mỗi bước là một nhánh `feature/...`, xong merge vào `main` và push (r
 | 9 | Chat tự do: "Viết đoạn code Python đọc file CSV" | Chữ chạy dần, code tô màu, nút sao chép; bấm Dừng giữa chừng thì dừng ngay |
 | 10 | Tải một tài liệu mới trên trang Tài liệu, hỏi về nội dung đó | Trạng thái chuyển sang sẵn sàng; câu trả lời trích đúng file mới |
 | 11 | Tải lại trang, mở hội thoại cũ | Tin nhắn, nguồn vẫn còn |
-| 12 | `eval/run_eval.py` gọi API bằng `API_KEY` | Chạy được; không có khóa → 401 |
+| 12 | `eval/run_eval.py` gọi API | Chạy được, ra `eval/results.csv` |
 | 13 | `docker compose down` rồi `up` | Dữ liệu còn nguyên (volume) |
 
 **Hoàn thành khi:**
@@ -605,7 +601,7 @@ Mỗi bước là một nhánh `feature/...`, xong merge vào `main` và push (r
 - [ ] 13 kịch bản đạt
 - [ ] Bộ 40 câu đạt ngưỡng mục 4.3
 - [ ] API key Gemini không xuất hiện ở trình duyệt (tab Network, mã nguồn trang)
-- [ ] Chỉ cổng của `web` mở ra ngoài
+- [ ] Chỉ cổng của `web` mở, và chỉ trên `127.0.0.1`
 - [ ] `cargo test`, `cargo clippy -- -D warnings`, `uv run pytest`, `ruff check`, `npm run build` đều qua
 - [ ] `README.md` đủ: cài đặt, `.env`, chạy, tải tài liệu, chạy eval
 
@@ -629,7 +625,7 @@ Token thật xem trong bảng `messages`.
 ## 13. Sau MVP
 
 1. Stream cả chế độ docs (nếu bước 0 xác nhận trích dẫn có trong stream)
-2. Tài khoản người dùng, hội thoại riêng theo người
+2. Đăng nhập, tài khoản người dùng, hội thoại riêng theo người; khóa API cho hệ thống khác
 3. Nhiều doanh nghiệp: mỗi doanh nghiệp một store, một khóa, hạn mức riêng
 4. Rate limit, trần chi tiêu, làm sạch thông tin cá nhân, cache
 5. Provider OpenAI, Anthropic qua trait `ChatProvider`
