@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from app.routers.conversations import TITLE_CHARS, make_title
 from app.services import core_client
 
 
@@ -168,3 +169,20 @@ async def test_regenerate_replaces_last_answer(client, monkeypatch):
     # Lịch sử khi tạo lại chỉ có cặp Câu 1, không có câu trả lời cũ của Câu 2.
     assert calls[2]["message"] == "Câu 2"
     assert [h["text"] for h in calls[2]["history"]] == ["Câu 1", "Đổi trong 7 ngày."]
+
+
+def test_make_title_cuts_at_word_boundary():
+    """Câu dài: dừng ở ranh giới từ, có "…", không quá TITLE_CHARS (trước đây cắt ra "kèm m")."""
+    message = (
+        "So sánh list và tuple trong Python bằng một bảng ngắn, kèm một ví dụ code có chú thích"
+    )
+    title = make_title(message)
+    assert title.endswith("…")
+    assert len(title) <= TITLE_CHARS
+    assert message.startswith(title[:-1])
+    assert message[len(title) - 1] == " "
+
+
+def test_make_title_short_and_spaces():
+    assert make_title("  Phí   giao hàng\nthế nào? ") == "Phí giao hàng thế nào?"
+    assert make_title("a" * 100) == "a" * (TITLE_CHARS - 1) + "…"

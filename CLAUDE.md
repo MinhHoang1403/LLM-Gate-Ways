@@ -170,3 +170,7 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Lần chạy đầu tài liệu 88%: cả 3 câu sai đều do đáp án mẫu đòi chi tiết người hỏi không hỏi (cách là áo lụa, cách phơi áo len) hoặc ghi sai (thành viên Vàng là miễn phí giao hàng mọi đơn, 10.000.000 đồng là điều kiện lên hạng). Sửa đáp án mẫu, không sửa prompt.
   - Lần chạy lại cả 40 câu: tài liệu 96% (1 câu Gemini trả 503 quá tải), hỏi tiếp, ngoài tài liệu, bị chặn đều 100%. `eval/results.csv` không commit.
   - Dọn image: xóa image cargo-chef tải về khi dò lỗi glibc; `docker image prune` không còn image treo.
+- **16/12/2026** · Rà soát giao diện (impeccable audit) và yêu cầu mới của chủ dự án:
+  - Màu đen trên trắng thay teal; nút thu gọn thanh bên; tên model chính thức (Gemini 3.5 Flash Lite, 3.8 Flash, 3.1 Pro Preview).
+  - Sửa: công tắc Tìm web khi tắt gần như vô hình (1,28:1) và không có tên cho trình đọc màn hình; nút Tùy chọn hội thoại không hiện trên điện thoại; điện thoại thiếu nút cuộc mới; bảng Tài liệu tràn trên điện thoại; ô Chủ đề nằm sau vùng thả tệp; chú thích code 4,37:1; khe giữa thanh tên ngôn ngữ và khối code; tiêu đề cắt giữa chữ (api, thêm 2 test).
+  - Sửa Caddy: `index.html` không có Cache-Control nên sau khi build lại trình duyệt dùng trang cũ trỏ tới JS đã xóa (trang trắng); file thiếu trong `/assets/` trả `index.html`. Nay `/assets/*` lưu đệm lâu dài, thiếu thì 404; trang dùng `no-cache`.

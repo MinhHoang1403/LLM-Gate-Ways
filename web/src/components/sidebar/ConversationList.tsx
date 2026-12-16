@@ -87,10 +87,11 @@ function ConversationItem({
       >
         <span className="truncate">{conversation.title}</span>
       </NavLink>
+      {/* Nút tùy chọn hiện khi rê chuột; máy cảm ứng không rê chuột được (hover:none) nên luôn hiện */}
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Tùy chọn cho "${conversation.title}"`}
-          className="absolute top-1 right-1 flex size-6 items-center justify-center rounded text-sidebar-muted opacity-0 group-hover/item:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 aria-expanded:opacity-100"
+          className="absolute top-1 right-1 flex size-6 items-center justify-center rounded text-sidebar-muted opacity-0 group-hover/item:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <MoreHorizontal className="size-4" aria-hidden />
         </DropdownMenuTrigger>

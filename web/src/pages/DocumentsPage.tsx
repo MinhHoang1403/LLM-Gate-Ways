@@ -86,6 +86,19 @@ function UploadZone() {
       <h2 id="upload-title" className="sr-only">
         Tải tài liệu lên
       </h2>
+      {/* Ô Chủ đề đặt trước vùng thả: tệp được tải lên ngay khi chọn, chủ đề phải nhập trước */}
+      <div className="flex flex-col gap-1.5 sm:max-w-xs">
+        <label htmlFor="topic" className="text-sm font-medium">
+          Chủ đề <span className="font-normal text-muted-foreground">(tùy chọn)</span>
+        </label>
+        <Input
+          id="topic"
+          value={topic}
+          maxLength={100}
+          placeholder="Ví dụ: doi-tra"
+          onChange={(e) => setTopic(e.target.value)}
+        />
+      </div>
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -120,18 +133,6 @@ function UploadZone() {
           }}
         />
       </div>
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <label htmlFor="topic" className="text-sm font-medium">
-          Chủ đề <span className="font-normal text-muted-foreground">(tùy chọn)</span>
-        </label>
-        <Input
-          id="topic"
-          value={topic}
-          maxLength={100}
-          placeholder="Ví dụ: doi-tra"
-          onChange={(e) => setTopic(e.target.value)}
-        />
-      </div>
     </section>
   )
 }
@@ -147,15 +148,16 @@ function DocumentsTable({ documents }: { documents: DocumentItem[] }) {
 
   return (
     <>
+      {/* Điện thoại chỉ giữ Tên tệp, Trạng thái, Xóa; các cột phụ hiện từ màn hình sm/md trở lên */}
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Tên tệp</TableHead>
-              <TableHead>Chủ đề</TableHead>
-              <TableHead className="text-right">Dung lượng</TableHead>
+              <TableHead className="hidden sm:table-cell">Chủ đề</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Dung lượng</TableHead>
               <TableHead>Trạng thái</TableHead>
-              <TableHead>Ngày thêm</TableHead>
+              <TableHead className="hidden md:table-cell">Ngày thêm</TableHead>
               <TableHead className="w-12 pr-4">
                 <span className="sr-only">Thao tác</span>
               </TableHead>
@@ -164,17 +166,17 @@ function DocumentsTable({ documents }: { documents: DocumentItem[] }) {
           <TableBody>
             {documents.map((doc) => (
               <TableRow key={doc.id}>
-                <TableCell className="max-w-72 truncate pl-4 font-medium" title={doc.display_name}>
+                <TableCell className="pl-4 font-medium whitespace-normal [overflow-wrap:anywhere] sm:max-w-72 sm:truncate sm:whitespace-nowrap" title={doc.display_name}>
                   {doc.display_name}
                 </TableCell>
-                <TableCell className="text-muted-foreground">{doc.topic ?? '–'}</TableCell>
-                <TableCell className="tabular text-right text-muted-foreground">
+                <TableCell className="hidden text-muted-foreground sm:table-cell">{doc.topic ?? '–'}</TableCell>
+                <TableCell className="tabular hidden text-right text-muted-foreground sm:table-cell">
                   {formatBytes(doc.size_bytes)}
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={doc.status} />
                 </TableCell>
-                <TableCell className="tabular text-muted-foreground">
+                <TableCell className="tabular hidden text-muted-foreground md:table-cell">
                   {formatDateTime(doc.created_at)}
                 </TableCell>
                 <TableCell className="pr-4">

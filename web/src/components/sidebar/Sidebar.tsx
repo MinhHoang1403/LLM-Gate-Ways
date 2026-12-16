@@ -1,32 +1,55 @@
 /**
  * Thanh bên trái (kế hoạch mục 9.2): tên ứng dụng, nút Cuộc trò chuyện mới, danh sách hội thoại,
  * mục Tài liệu. Nền sáng, cùng tông với khung chat (web/DESIGN.md).
- * Trên điện thoại nằm trong ngăn kéo (Sheet) mở bằng nút menu, xem App.tsx.
+ * Nút ở góc phải hàng logo: màn hình rộng thì thu gọn thanh bên, trên điện thoại thì đóng ngăn kéo (xem App.tsx).
  */
-import { FolderOpen, SquarePen } from 'lucide-react'
+import { FolderOpen, PanelLeftClose, SquarePen } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 
 import { ConversationList } from '@/components/sidebar/ConversationList'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 const navItem =
   'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors'
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+export function Sidebar({
+  onNavigate,
+  onCollapse,
+  collapseLabel,
+}: {
+  onNavigate?: () => void
+  onCollapse: () => void
+  collapseLabel: string
+}) {
   return (
     <nav
       aria-label="Thanh bên"
       className="flex h-full flex-col gap-5 bg-sidebar px-3 py-5 text-sidebar-foreground"
     >
-      <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-2.5">
-        <span
-          aria-hidden
-          className="grid size-6 place-items-center rounded-md bg-sidebar-primary text-[11px] font-bold text-sidebar-primary-foreground"
+      <div className="flex items-center justify-between gap-2">
+        <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 px-2.5">
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-md bg-sidebar-primary text-[11px] font-bold text-sidebar-primary-foreground"
+          >
+            LG
+          </span>
+          <span className="font-semibold tracking-tight">LLM Gateway</span>
+        </Link>
+        {/* `title` thay cho Tooltip: Tooltip của Radix tự mở khi nút nhận focus (lúc mở ngăn kéo) và che tên ứng dụng */}
+        <Button
+          id="sidebar-collapse"
+          size="icon-sm"
+          variant="ghost"
+          aria-label={collapseLabel}
+          title={collapseLabel}
+          onClick={onCollapse}
+          className="text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
         >
-          LG
-        </span>
-        <span className="font-semibold tracking-tight">LLM Gateway</span>
-      </Link>
+          <PanelLeftClose aria-hidden />
+        </Button>
+      </div>
 
       <div className="flex flex-col gap-0.5">
         <Link

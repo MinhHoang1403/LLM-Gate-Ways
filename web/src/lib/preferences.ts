@@ -1,5 +1,5 @@
 /**
- * Lựa chọn của người dùng ở ô nhập (chế độ, model, mức suy luận, Tìm web).
+ * Lựa chọn của người dùng: ô nhập (chế độ, model, mức suy luận, Tìm web) và thanh bên thu gọn hay không.
  * Lưu trong localStorage để mở lại trang vẫn giữ. Đọc bằng useSyncExternalStore để
  * bộ nối assistant-ui (lib/runtime.ts) lấy giá trị mới nhất lúc gửi mà không cần render lại.
  */
@@ -14,6 +14,8 @@ export type Preferences = {
   thinkingLevel: string | null
   /** Bật sẵn (rules.md 3.1) */
   webSearch: boolean
+  /** Màn hình rộng: thanh bên đang thu gọn (điện thoại dùng ngăn kéo, không dùng giá trị này) */
+  sidebarCollapsed: boolean
 }
 
 const STORAGE_KEY = 'llm-gateway:preferences'
@@ -24,6 +26,7 @@ function load(): Preferences {
     model: null,
     thinkingLevel: null,
     webSearch: true,
+    sidebarCollapsed: false,
   }
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Preferences>

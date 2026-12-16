@@ -71,7 +71,7 @@ export function ModelPicker({ disabled }: { disabled?: boolean }) {
           setPreferences({ model: id, thinkingLevel: keepLevel ? prefs.thinkingLevel : null })
         }}
       >
-        <SelectTrigger size="sm" aria-label="Model" className="max-w-48 min-w-0 border-transparent shadow-none hover:bg-muted">
+        <SelectTrigger size="sm" aria-label="Model" className="max-w-60 min-w-0 border-transparent shadow-none hover:bg-muted">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

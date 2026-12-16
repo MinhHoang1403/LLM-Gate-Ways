@@ -16,10 +16,10 @@ Ghi lại các lựa chọn đã chốt (chọn bằng skill `ui-ux-pro-max`, d�
 | Chữ | `--foreground` | `oklch(0.22 0.02 222)` | Chữ chính |
 | Chữ phụ | `--muted-foreground` | `oklch(0.47 0.02 222)` | Mô tả, dòng thông số (đạt 4.5:1 trên nền trắng) |
 | Nền phụ | `--muted`, `--secondary` | `oklch(0.955 …)` | Bong bóng câu hỏi, thẻ nhỏ, câu hỏi mẫu |
-| Hành động | `--primary` | `oklch(0.47 0.085 188)` (teal) | Nút Gửi, liên kết, vòng focus |
+| Hành động | `--primary` | `oklch(0.17 0 0)` (đen) | Nút Gửi, logo, liên kết, vòng focus |
 | Viền | `--border` | `oklch(0.94 0.004 210)` | Viền 1px rất nhạt |
 | Thanh bên | `--sidebar` | `oklch(0.982 0.004 200)` | Trắng ngà, ngăn với khung chat bằng viền 1px |
-| Nguồn Tài liệu | `--src-docs` / `-soft` | teal | Tem "Từ tài liệu", trạng thái "Sẵn sàng" |
+| Nguồn Tài liệu | `--src-docs` / `-soft` | đen trên xám nhạt | Tem "Từ tài liệu", trạng thái "Sẵn sàng" |
 | Nguồn Web | `--src-web` / `-soft` | chàm (indigo) | Tem "Từ web", thẻ liên kết, công tắc Tìm web |
 | Không có / hỏi lại | `--src-warn` / `-soft` | hổ phách | Tem "Không có trong tài liệu", "Cần hỏi lại" |
 | Lỗi, đã chặn | `--destructive`, `--danger-soft` | đỏ | Khung lỗi + nút Thử lại, tem "Đã chặn" |
@@ -55,7 +55,7 @@ Màu không bao giờ là dấu hiệu duy nhất: tem nguồn và trạng thái
   - 6–8px cho nút và thẻ nhỏ;
   - 12px cho khung lớn;
   - 16px cho ô nhập và bong bóng câu hỏi.
-- Bóng: chỉ ô nhập có bóng mờ rất nhẹ; khi nhập, bóng ngả sang teal.
+- Bóng: chỉ ô nhập có bóng mờ rất nhẹ; khi nhập, bóng đậm hơn một chút (xám trung tính).
 
 ## Quy tắc trải nghiệm
 
@@ -64,7 +64,7 @@ Màu không bao giờ là dấu hiệu duy nhất: tem nguồn và trạng thái
 - Tạo lại và Thử lại chỉ có ở câu trả lời cuối, vì api luôn trả lời lại câu hỏi cuối.
 - Lỗi luôn hiện đúng câu thông báo từ lõi hoặc api, kèm nút Thử lại; không âm thầm bỏ qua (rules.md 3.2).
 - Liên kết mở tab mới với `rel="noopener noreferrer"`. Search Suggestions của Google hiện nguyên văn trong iframe sandbox.
-- Mọi nút chỉ có icon đều có tên cho trình đọc màn hình, focus hiện rõ (viền teal 2px), và tôn trọng tùy chọn giảm chuyển động (`prefers-reduced-motion`).
+- Mọi nút chỉ có icon đều có tên cho trình đọc màn hình, focus hiện rõ (viền đen 2px), và tôn trọng tùy chọn giảm chuyển động (`prefers-reduced-motion`).
 
 ## Không làm
 
@@ -75,3 +75,10 @@ Không dùng:
 - bóng đổ cứng;
 - viền màu dày bên trái;
 - nhãn nhỏ đặt trên tiêu đề.
+
+## Cập nhật 16/12/2026 (chủ dự án yêu cầu)
+
+- Màu hệ thống đen trên trắng, thang xám trung tính (độ đậm màu 0) thay cho teal. Chỉ màu mang nghĩa còn sắc độ: chàm = Web, hổ phách = không có / hỏi lại, đỏ = lỗi.
+- Thanh bên thu gọn được bằng nút ở góc phải hàng logo; khi thu gọn hiện thanh trên có nút mở lại và nút Cuộc trò chuyện mới. Trạng thái lưu trong localStorage.
+- Tên model hiện đúng tên chính thức của Google (displayName), đặt trong `core/config.toml`.
+- Rãnh công tắc khi tắt `--switch-off` (≥ 3:1). Nút chỉ có icon dùng `title` thay Tooltip (Tooltip tự mở khi nhận focus).

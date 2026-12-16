@@ -1,6 +1,6 @@
 /**
  * "Tem nguồn" dưới mỗi câu trả lời (kế hoạch mục 9.2): câu trả lời lấy từ đâu.
- * - Tài liệu: tên file (+ trang), màu teal
+ * - Tài liệu: tên file (+ trang), màu đen
  * - Web: tiêu đề trang (mở tab mới) + Search Suggestions của Google, màu chàm
  * - Không có / cần hỏi lại: màu hổ phách; Đã chặn: màu đỏ; Chat tự do: màu trung tính
  * Màu luôn đi cùng chữ và icon, không dùng màu là dấu hiệu duy nhất.

@@ -41,21 +41,22 @@ bad_request = "Gemini từ chối yêu cầu (400). Xem log của core để bi�
 no_store = "Chưa cấu hình FILE_SEARCH_STORE trong .env nên chưa dùng được chế độ Tài liệu."
 
 # Danh sách model cho phép. Khối api đọc danh sách này qua GET /models để hiện ô chọn trên giao diện.
+# label: tên hiển thị chính thức của Google (trường displayName của GET /v1beta/models), chủ dự án yêu cầu hiện rõ tên model.
 # Mã model đã xác nhận bằng GET /v1beta/models (16/12/2026). Mức suy luận đã gọi thử từng mức (16/12/2026):
 # - 3.5 Flash-Lite: minimal, low, medium, high chạy; xhigh bị từ chối (400).
 # - 3.8 Flash: minimal, xhigh bị từ chối (400); low, medium, high không bị từ chối (lúc thử Google báo quá tải 503).
 # - 3.1 Pro Preview: chưa thử được, gói miễn phí có hạn mức 0 cho model này (429).
 [[models]]
 id = "gemini-3.5-flash-lite"
-label = "Flash-Lite · nhanh, rẻ"
+label = "Gemini 3.5 Flash Lite"
 thinking_levels = ["minimal", "low", "medium", "high"]
 
 [[models]]
 id = "gemini-3.8-flash"
-label = "Flash · cân bằng"
+label = "Gemini 3.8 Flash"
 thinking_levels = ["low", "medium", "high"]
 
 [[models]]
 id = "gemini-3.1-pro-preview"
-label = "Pro · suy luận sâu"
+label = "Gemini 3.1 Pro Preview"
 thinking_levels = ["low", "high"]

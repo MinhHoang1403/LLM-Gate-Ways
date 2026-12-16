@@ -27,7 +27,7 @@ function CodeHeader({ language, code }: CodeHeaderProps) {
       <button
         type="button"
         onClick={copy}
-        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-background/60 hover:text-foreground"
+        className="inline-flex h-6 items-center gap-1 rounded px-1.5 hover:bg-background/60 hover:text-foreground"
         aria-label={copied ? 'Đã sao chép code' : 'Sao chép code'}
       >
         {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}

@@ -43,6 +43,21 @@ DEFAULT_TITLE = "Cuộc trò chuyện mới"
 TITLE_CHARS = 60
 
 
+def make_title(message: str) -> str:
+    """Tiêu đề từ câu hỏi đầu: gộp khoảng trắng; quá TITLE_CHARS thì cắt ở ranh giới từ, thêm "…".
+
+    Cắt giữa chữ (ví dụ "kèm m") khiến tiêu đề trên thanh bên và hộp thoại xóa khó đọc.
+    """
+    text = " ".join(message.split())
+    if len(text) <= TITLE_CHARS:
+        return text
+    cut = text[: TITLE_CHARS - 1]
+    # Một từ dài hơn cả giới hạn thì không có khoảng trắng: giữ nguyên chỗ cắt
+    if " " in cut:
+        cut = cut[: cut.rindex(" ")]
+    return cut.rstrip(" ,.;:") + "…"
+
+
 async def existing_conversation(conversation_id: uuid.UUID, session: SessionDep) -> Conversation:
     """Lấy hội thoại theo id; không có thì trả 404 trước khi mở SSE."""
     conv = await session.get(Conversation, conversation_id)
@@ -256,7 +271,7 @@ async def prepare_turn(
     session.add(user_msg)
     # Tin nhắn đầu tiên: tiêu đề = 60 ký tự đầu câu hỏi (không gọi thêm LLM).
     if current is not None and count == 0 and current.title == DEFAULT_TITLE:
-        current.title = " ".join(body.message.split())[:TITLE_CHARS]
+        current.title = make_title(body.message)
     await session.flush()
     return user_msg, history
 

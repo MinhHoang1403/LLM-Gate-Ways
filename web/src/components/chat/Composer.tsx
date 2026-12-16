@@ -58,6 +58,8 @@ function WebSearchSwitch() {
             size="sm"
             checked={webSearch}
             onCheckedChange={(checked) => setPreferences({ webSearch: checked })}
+            // Radix Switch kèm một input ẩn nên thẻ label bao ngoài không đặt được tên cho nút; ghi tên trực tiếp
+            aria-label="Tìm web"
             aria-describedby="web-search-hint"
           />
         </label>
@@ -71,7 +73,7 @@ export function Composer() {
   const { mode } = usePreferences()
   return (
     <div className="flex flex-col gap-2">
-      <ComposerPrimitive.Root className="rounded-2xl border border-border bg-card shadow-[0_2px_12px_oklch(0.3_0.02_220/0.06)] transition-shadow focus-within:border-ring/40 focus-within:shadow-[0_2px_16px_oklch(0.47_0.085_188/0.10)]">
+      <ComposerPrimitive.Root className="rounded-2xl border border-border bg-card shadow-[0_2px_12px_oklch(0_0_0/0.05)] transition-shadow focus-within:border-ring/40 focus-within:shadow-[0_2px_16px_oklch(0_0_0/0.09)]">
         <ComposerPrimitive.Input
           rows={1}
           autoFocus

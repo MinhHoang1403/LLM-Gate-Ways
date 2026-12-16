@@ -1,8 +1,9 @@
 /*
  * Nền giao diện: token màu sáng/tối, font, các bề mặt mặc định của trình duyệt.
  * Màu chọn theo web/DESIGN.md: chỉ giao diện sáng, nền trắng (chủ dự án yêu cầu không dùng màu tối);
- * teal là màu hành động và nguồn Tài liệu,
- * chàm (indigo) là nguồn Web, hổ phách là "không có / hỏi lại".
+ * màu hệ thống là đen trên trắng, thang xám trung tính (chủ dự án yêu cầu 16/12/2026, thay teal):
+ * chữ, nút chính, logo, nguồn Tài liệu màu đen. Chỉ màu mang nghĩa còn sắc độ:
+ * chàm (indigo) là nguồn Web, hổ phách là "không có / hỏi lại", đỏ là lỗi.
  * Cách khai báo token theo shadcn/ui + Tailwind v4: https://ui.shadcn.com/docs/theming
  */
 @import "tailwindcss";
@@ -38,6 +39,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-switch-off: var(--switch-off);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -71,51 +73,54 @@
   --radius: 0.5rem;
 
   --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.02 222);
+  --foreground: oklch(0.17 0 0);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.47 0.085 188);
-  --primary-foreground: oklch(0.99 0.005 190);
-  --secondary: oklch(0.955 0.008 200);
-  --secondary-foreground: oklch(0.26 0.02 222);
-  --muted: oklch(0.955 0.006 200);
-  --muted-foreground: oklch(0.47 0.02 222);
-  --accent: oklch(0.945 0.016 192);
-  --accent-foreground: oklch(0.3 0.05 195);
+  --primary: oklch(0.17 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.2 0 0);
+  --muted: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.46 0 0);
+  --accent: oklch(0.945 0 0);
+  --accent-foreground: oklch(0.17 0 0);
   --destructive: oklch(0.53 0.19 27);
-  --border: oklch(0.94 0.004 210);
-  --input: oklch(0.915 0.006 210);
-  --ring: oklch(0.55 0.1 188);
+  --border: oklch(0.93 0 0);
+  --input: oklch(0.9 0 0);
+  --ring: oklch(0.3 0 0);
+  /* Rãnh công tắc khi tắt: ~3,6:1 với nền trắng và với núm trắng (WCAG 1.4.11 cần ≥ 3:1); --input chỉ 1,28:1 nên gần như không thấy */
+  --switch-off: oklch(0.62 0 0);
 
-  --sidebar: oklch(0.982 0.004 200);
-  --sidebar-foreground: oklch(0.25 0.02 222);
-  --sidebar-muted: oklch(0.5 0.02 220);
-  --sidebar-accent: oklch(0.935 0.018 192);
-  --sidebar-accent-foreground: oklch(0.24 0.03 205);
-  --sidebar-primary: oklch(0.47 0.085 188);
-  --sidebar-primary-foreground: oklch(0.99 0.005 190);
-  --sidebar-border: oklch(0.945 0.004 210);
-  --sidebar-ring: oklch(0.55 0.1 188);
+  --sidebar: oklch(0.982 0 0);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-muted: oklch(0.5 0 0);
+  --sidebar-accent: oklch(0.935 0 0);
+  --sidebar-accent-foreground: oklch(0.15 0 0);
+  --sidebar-primary: oklch(0.17 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.935 0 0);
+  --sidebar-ring: oklch(0.3 0 0);
 
-  --src-docs: oklch(0.43 0.08 188);
-  --src-docs-soft: oklch(0.95 0.028 188);
+  --src-docs: oklch(0.2 0 0);
+  --src-docs-soft: oklch(0.94 0 0);
   --src-web: oklch(0.45 0.15 272);
   --src-web-soft: oklch(0.95 0.025 272);
   --src-warn: oklch(0.47 0.1 62);
   --src-warn-soft: oklch(0.96 0.04 85);
-  --src-chat: oklch(0.42 0.02 222);
-  --src-chat-soft: oklch(0.95 0.006 222);
+  --src-chat: oklch(0.42 0 0);
+  --src-chat-soft: oklch(0.965 0 0);
   --danger-soft: oklch(0.96 0.025 25);
 
-  --code-bg: oklch(0.965 0.006 210);
-  --code-fg: oklch(0.27 0.02 222);
+  --code-bg: oklch(0.965 0 0);
+  --code-fg: oklch(0.22 0 0);
   --code-keyword: oklch(0.45 0.15 300);
   --code-string: oklch(0.45 0.1 150);
   --code-number: oklch(0.5 0.12 55);
   --code-title: oklch(0.45 0.12 250);
-  --code-comment: oklch(0.55 0.015 222);
+  /* 0.52: chú thích code đạt 4,96:1 trên nền code (0.55 chỉ 4,37:1, dưới mức AA 4,5:1) */
+  --code-comment: oklch(0.52 0 0);
 }
 
 
@@ -129,6 +134,10 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Tránh dòng cuối chỉ còn một chữ (impeccable detect: straggler) */
+  p {
+    text-wrap: pretty;
   }
   ::selection {
     background: color-mix(in oklch, var(--primary) 28%, transparent);
@@ -247,6 +256,10 @@ pre,
   background: var(--code-bg);
   color: var(--code-fg);
   border-radius: 0 0 var(--radius) var(--radius);
+}
+/* Khối code nối liền thanh tên ngôn ngữ (CodeHeader) phía trên: bỏ khoảng cách đoạn của `* + *` */
+.prose-chat > * + pre {
+  margin-top: 0;
 }
 
 /* Tô màu code (lớp do rehype-highlight sinh ra), màu lấy từ bảng màu của giao diện */
