@@ -18,6 +18,8 @@ Gateway trung gian viết bằng Rust:
 
 Mục tiêu hiện tại: **MVP demo làm trong 1 ngày**.
 
+Repo GitHub: https://github.com/MinhHoang1403/LLM-Gate-Ways (nhánh chính `main`).
+
 ## Tài liệu tham chiếu
 
 | File | Dùng khi |
@@ -63,7 +65,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | # | Phần việc (theo kế hoạch mục 10) | Trạng thái | Ghi chú |
 |---|---|---|---|
 | 0 | Khung dự án, `CLAUDE.md`, `rules.md`, `.gitignore` | ✅ | Các file code mới có chú thích mô tả, chưa có logic |
-| 0a | Chuẩn bị môi trường: cài Rust, cấu hình Git, tạo API key | ⬜ | Rust chưa cài; Git chưa có `user.name`/`user.email` |
+| 0a | Chuẩn bị môi trường: cài Rust, cấu hình Git, tạo API key | 🔄 | Git xong (repo GitHub đã nối); Rust chưa cài; chưa có API key |
 | 0b | Tài liệu shop (5–10 file) trong `tai-lieu-shop/` | ⬜ | |
 | 0c | 40 câu hỏi + đáp án trong `eval/questions.csv` | ⬜ | |
 | 1 | Giờ 1: API key, `docs.py`, nạp tài liệu, gọi thử, lưu `tests/fixtures/`, đóng các điểm ở mục 6.6 | ⬜ | |
@@ -90,3 +92,4 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi gì còn lại.
 
 - **16/12/2026** · Tạo khung dự án theo kế hoạch mục 8.1. Viết `rules.md` từ bộ quy tắc của chủ dự án. Đổi tên `ke-hoach-llm-gateway-day-du-v2.md` → `docs/ke-hoach-san-pham-day-du.md` và `docs-mau/` → `tai-lieu-shop/` (quy tắc 1.4, tránh nhầm với `docs/`). Prompt tách ra `gateway/prompts/` (quy tắc 1.5).
+- **16/12/2026** · Tạo repo GitHub `MinhHoang1403/LLM-Gate-Ways` (Public), nối `origin`, push commit đầu tiên lên `main`.
