@@ -1,7 +1,7 @@
 # Chạy toàn bộ hệ thống: docker compose up --build
 # Khi phát triển: docker compose watch (sửa code là container tự cập nhật).
-# Chỉ khối web mở cổng, và chỉ trên máy này (127.0.0.1) vì trang chat không có đăng nhập;
-# api, core, db chỉ nằm trong mạng nội bộ của Docker.
+# Chỉ khối web mở cổng, và chỉ trên máy này (127.0.0.1): chưa có HTTPS (cookie đăng nhập và mật
+# khẩu đi dạng thường) nên chưa mở ra mạng; api, core, db chỉ nằm trong mạng nội bộ của Docker.
 # develop.watch: https://docs.docker.com/compose/how-tos/file-watch/
 #   api (Python) chép code mới vào container rồi khởi động lại; core (Rust) và web (bản build tĩnh)
 #   phải build lại image mới có code mới.
@@ -28,7 +28,10 @@ services:
     build: ./api
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # api dùng tài khoản llm_app (không phải superuser) để Postgres RLS có tác dụng;
+      # tài khoản chủ bảng chỉ dùng cho migration, lệnh quản trị và việc nền của hệ thống.
+      DATABASE_URL: postgresql+asyncpg://llm_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      OWNER_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CORE_URL: http://core:8080
     depends_on:
       db:

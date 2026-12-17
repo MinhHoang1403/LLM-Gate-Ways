@@ -7,6 +7,11 @@ DELETE /api/conversations/{id}                xóa
 GET    /api/conversations/{id}/messages       tin nhắn của một hội thoại
 POST   /api/conversations/{id}/messages       gửi tin nhắn, nhận câu trả lời dạng SSE
 
+Hội thoại là riêng của một người trong một workspace (None = Chat tự do của tài khoản chưa thuộc
+cửa hàng nào). Mọi truy vấn lọc theo người và workspace lấy từ phiên đăng nhập, session gắn phạm vi
+cho RLS; hội thoại của người khác trả 404 (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3).
+Chế độ Tài liệu chỉ gửi cho lõi các kho của workspace đang làm việc (lớp 4).
+
 Gửi tin nhắn: lưu câu hỏi → lấy lịch sử → gọi lõi Rust qua services/core_client.py
 → chuyển tiếp từng sự kiện SSE về trình duyệt → lưu câu trả lời, nguồn, token.
 SSE trong FastAPI (từ 0.135): https://fastapi.tiangolo.com/tutorial/server-sent-events/
@@ -20,13 +25,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import CurrentUser, Principal, ScopedSessionDep, no_workspace_message
 from app.config import get_settings
-from app.db import SessionDep, SessionLocal
+from app.db import SessionLocal, set_scope
 from app.models import Conversation, Message
 from app.routers.stores import enabled_store_names
 from app.schemas import (
@@ -36,7 +42,7 @@ from app.schemas import (
     MessageOut,
     SendMessage,
 )
-from app.services import core_client
+from app.services import core_client, usage
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 
@@ -59,35 +65,75 @@ def make_title(message: str) -> str:
     return cut.rstrip(" ,.;:") + "…"
 
 
-async def existing_conversation(conversation_id: uuid.UUID, session: SessionDep) -> Conversation:
-    """Lấy hội thoại theo id; không có thì trả 404 trước khi mở SSE."""
-    conv = await session.get(Conversation, conversation_id)
+def owned_by(principal: Principal):
+    """Điều kiện: hội thoại của đúng người này, trong đúng workspace đang làm việc."""
+    return (
+        Conversation.user_id == principal.user.id,
+        Conversation.workspace_id.is_not_distinct_from(principal.workspace_id),
+    )
+
+
+async def find_conversation(
+    session: AsyncSession, principal: Principal, conversation_id: uuid.UUID
+) -> Conversation:
+    conv = await session.scalar(
+        select(Conversation).where(Conversation.id == conversation_id, *owned_by(principal))
+    )
     if conv is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại.")
     return conv
 
 
+async def existing_conversation(
+    conversation_id: uuid.UUID, principal: CurrentUser, session: ScopedSessionDep
+) -> Conversation:
+    """Lấy hội thoại của người đang đăng nhập; không có (hoặc của người khác) thì 404."""
+    return await find_conversation(session, principal, conversation_id)
+
+
 ConversationDep = Annotated[Conversation, Depends(existing_conversation)]
 
 
-async def conversation_id_for_stream(conversation_id: uuid.UUID) -> uuid.UUID:
-    """Như `existing_conversation` nhưng dùng session riêng và đóng ngay, để route SSE
-    không giữ một kết nối Postgres suốt thời gian stream câu trả lời."""
+async def stream_guard(
+    conversation_id: uuid.UUID, request: Request, principal: CurrentUser
+) -> uuid.UUID:
+    """Kiểm trước khi mở SSE (sau khi mở thì không đổi được mã HTTP nữa), bằng session riêng
+    đóng ngay để route SSE không giữ kết nối Postgres suốt lúc stream:
+    hội thoại thuộc người này; chế độ Tài liệu cần workspace; chưa vượt số câu trong 24 giờ.
+    Đọc `mode` từ body thô (Starlette lưu lại body nên route vẫn đọc được)."""
+    data = await request.json()
+    mode = data.get("mode", "docs") if isinstance(data, dict) else "docs"
+    if mode == "docs" and principal.workspace is None:
+        raise HTTPException(status_code=403, detail=no_workspace_message(principal))
     async with SessionLocal() as session:
-        if await session.get(Conversation, conversation_id) is None:
-            raise HTTPException(status_code=404, detail="Không tìm thấy hội thoại.")
+        set_scope(session, principal.scope)
+        await find_conversation(session, principal, conversation_id)
+        limit = usage.daily_limit(principal)
+        if limit is not None and await usage.daily_used(session, principal) >= limit:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Bạn đã hỏi đủ {limit} câu trong 24 giờ qua. Thử lại sau.",
+            )
     return conversation_id
 
 
 @router.get("", response_model=list[ConversationOut])
-async def list_conversations(session: SessionDep):
-    result = await session.scalars(select(Conversation).order_by(Conversation.updated_at.desc()))
+async def list_conversations(principal: CurrentUser, session: ScopedSessionDep):
+    result = await session.scalars(
+        select(Conversation).where(*owned_by(principal)).order_by(Conversation.updated_at.desc())
+    )
     return result.all()
 
 
 @router.post("", response_model=ConversationOut, status_code=201)
-async def create_conversation(body: ConversationCreate, session: SessionDep):
-    conv = Conversation(title=(body.title or "").strip() or DEFAULT_TITLE)
+async def create_conversation(
+    body: ConversationCreate, principal: CurrentUser, session: ScopedSessionDep
+):
+    conv = Conversation(
+        title=(body.title or "").strip() or DEFAULT_TITLE,
+        user_id=principal.user.id,
+        workspace_id=principal.workspace_id,
+    )
     session.add(conv)
     await session.commit()
     return conv
@@ -97,7 +143,7 @@ async def create_conversation(body: ConversationCreate, session: SessionDep):
 async def rename_conversation(
     body: ConversationUpdate,
     conv: ConversationDep,
-    session: SessionDep,
+    session: ScopedSessionDep,
 ):
     conv.title = body.title.strip()
     conv.updated_at = datetime.now(UTC)
@@ -109,7 +155,7 @@ async def rename_conversation(
 @router.delete("/{conversation_id}", status_code=204)
 async def delete_conversation(
     conv: ConversationDep,
-    session: SessionDep,
+    session: ScopedSessionDep,
 ):
     await session.delete(conv)
     await session.commit()
@@ -119,7 +165,7 @@ async def delete_conversation(
 @router.get("/{conversation_id}/messages", response_model=list[MessageOut])
 async def list_messages(
     conv: ConversationDep,
-    session: SessionDep,
+    session: ScopedSessionDep,
 ):
     result = await session.scalars(
         select(Message)
@@ -193,8 +239,10 @@ async def save_answer(
     conversation_id: uuid.UUID,
     body: SendMessage,
     state: AnswerState,
+    principal: Principal,
 ) -> None:
     async with SessionLocal() as session:
+        set_scope(session, principal.scope)
         session.add(
             Message(
                 id=message_id,
@@ -283,15 +331,18 @@ async def prepare_turn(
 @router.post("/{conversation_id}/messages", response_class=EventSourceResponse)
 async def send_message(
     body: SendMessage,
-    conversation_id: Annotated[uuid.UUID, Depends(conversation_id_for_stream)],
+    conversation_id: Annotated[uuid.UUID, Depends(stream_guard)],
+    principal: CurrentUser,
 ) -> AsyncIterable[ServerSentEvent]:
     """Gửi tin nhắn, trả SSE (kế hoạch mục 8.3)."""
     settings = get_settings()
     async with SessionLocal() as session:
+        set_scope(session, principal.scope)
         user_msg, history = await prepare_turn(
             session, conversation_id, body, settings.history_turns
         )
-        stores = await enabled_store_names(session)
+        # Chỉ kho đang bật của workspace người hỏi: cửa hàng khác không bao giờ được tìm tới
+        stores = await enabled_store_names(session, principal.workspace_id)
         await session.commit()
 
     assistant_id = uuid.uuid4()
@@ -322,4 +373,4 @@ async def send_message(
     finally:
         # Người dùng bấm Dừng thì luồng bị hủy; che chắn để vẫn lưu được phần chữ đã nhận.
         with anyio.CancelScope(shield=True):
-            await save_answer(assistant_id, conversation_id, body, state)
+            await save_answer(assistant_id, conversation_id, body, state, principal)

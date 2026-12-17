@@ -4,6 +4,8 @@
  * Có từ hai kho trở lên thì hiện ô chọn kho khi nạp và tên kho dưới tên tệp;
  * một kho thì giữ giao diện gọn; chưa có kho thì ẩn vùng tải lên (phải tạo kho trước).
  * Tệp đang nạp thì tự làm mới bảng mỗi 3 giây cho tới khi xong.
+ * Kho và tài liệu là của cửa hàng (workspace) đang làm việc; tên cửa hàng hiện ở tiêu đề.
+ * Chưa có workspace (admin chính chưa chọn) thì hướng dẫn chọn ở menu tài khoản.
  */
 import { useRef, useState, type DragEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -34,6 +36,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { api, type DocumentItem, type DocumentStatus, type StoreItem } from '@/lib/api'
+import { useMe } from '@/lib/auth'
 import { formatBytes, formatDateTime } from '@/lib/format'
 import { DOCUMENTS_KEY, STORES_KEY } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
@@ -324,17 +327,44 @@ function useStores() {
   return useQuery({ queryKey: STORES_KEY, queryFn: api.stores })
 }
 
+/** Admin chính chưa chọn workspace: chưa có kho nào để quản lý. */
+function NoWorkspace() {
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-10 sm:px-8">
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">Tài liệu</h1>
+        <div className="rounded-xl bg-muted/50 px-6 py-10 text-center">
+          <p className="font-medium">Chưa chọn cửa hàng</p>
+          <p className="mx-auto mt-1 max-w-prose text-sm text-muted-foreground">
+            Kho và tài liệu thuộc từng cửa hàng. Mở menu tài khoản ở cuối thanh bên, chọn
+            Workspace đang làm việc rồi quay lại trang này.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function DocumentsPage() {
+  const workspace = useMe().data?.workspace
+  if (!workspace) return <NoWorkspace />
+  return <WorkspaceDocuments workspaceName={workspace.name} />
+}
+
+function WorkspaceDocuments({ workspaceName }: { workspaceName: string }) {
   const stores = useStores()
   const storeList = stores.data ?? []
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-10 px-4 py-10 sm:px-8">
         <header className="flex flex-col gap-2">
-          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">Tài liệu</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight text-balance">
+            Tài liệu · {workspaceName}
+          </h1>
           <p className="max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong các kho đang bật, chỉ
-            trả lời từ các tệp đã sẵn sàng và ghi rõ tên tệp làm nguồn.
+            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong các kho đang bật của
+            cửa hàng này, chỉ trả lời từ các tệp đã sẵn sàng và ghi rõ tên tệp làm nguồn. Cửa hàng
+            khác không thấy và không hỏi được các tệp này.
           </p>
         </header>
         <StoresSection stores={stores} />

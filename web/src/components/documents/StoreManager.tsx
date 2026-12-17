@@ -4,6 +4,8 @@
  * Kho lưu trong bảng `stores` của api (api/app/routers/stores.py), không còn trong .env:
  * tạo kho xong là nạp tài liệu và hỏi được ngay, không phải sửa cấu hình hay khởi động lại.
  * Chế độ Tài liệu tìm trong mọi kho đang bật; tắt một kho để tạm không dùng mà không mất tài liệu.
+ * Kho thuộc cửa hàng (workspace) đang làm việc. Nhân viên tạo, đổi tên, bật/tắt được; xóa cả kho
+ * chỉ admin (chủ dự án chọn, api cũng chặn: routers/stores.py).
  */
 import { useRef, useState, type FormEvent, type Ref } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -30,6 +32,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api, type StoreItem } from '@/lib/api'
+import { isAdmin, useMe } from '@/lib/auth'
 import { DOCUMENTS_KEY, STORES_KEY } from '@/lib/queryKeys'
 
 /** Giới hạn tên kho của api (schemas.StoreCreate) */
@@ -128,6 +131,7 @@ function StoreRow({
   onDelete: () => void
 }) {
   const refresh = useRefreshStores()
+  const canDelete = isAdmin(useMe().data)
   const [editing, setEditing] = useState(false)
   // Ô đổi tên hiện ra lúc menu còn mở (menu giữ con trỏ nên autoFocus không ăn), và menu của Radix
   // khi đóng tự trả con trỏ về nút "…". Chọn Đổi tên thì chặn việc trả đó và đặt con trỏ vào ô nhập.
@@ -192,10 +196,12 @@ function StoreRow({
             <Pencil aria-hidden />
             Đổi tên
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            <Trash2 aria-hidden />
-            Xóa kho
-          </DropdownMenuItem>
+          {canDelete && (
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2 aria-hidden />
+              Xóa kho
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

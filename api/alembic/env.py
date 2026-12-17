@@ -1,7 +1,8 @@
 """Môi trường chạy migration của Alembic (tạo bằng `alembic init -t async`).
 
-Đã chỉnh: lấy chuỗi kết nối từ biến môi trường DATABASE_URL qua app.config,
-và lấy cấu trúc bảng từ app.models để `alembic revision --autogenerate` so sánh được.
+Đã chỉnh: lấy chuỗi kết nối của tài khoản chủ bảng (OWNER_DATABASE_URL, trống thì
+DATABASE_URL) qua app.config, và lấy cấu trúc bảng từ app.models để `alembic revision
+--autogenerate` so sánh được.
 """
 
 import asyncio
@@ -30,7 +31,7 @@ from app.config import get_settings  # noqa: E402
 from app.models import Base  # noqa: E402
 
 target_metadata = Base.metadata
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+config.set_main_option("sqlalchemy.url", get_settings().owner_url)
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

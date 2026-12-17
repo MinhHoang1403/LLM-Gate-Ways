@@ -9,6 +9,7 @@ import { ArrowDown } from 'lucide-react'
 import { Composer } from '@/components/chat/Composer'
 import { AssistantMessage, UserMessage } from '@/components/chat/Message'
 import { Button } from '@/components/ui/button'
+import { useMe } from '@/lib/auth'
 import { usePreferences } from '@/lib/preferences'
 
 /** Câu hỏi mẫu lấy từ tài liệu mẫu trong tai-lieu-shop/. */
@@ -21,6 +22,7 @@ const SAMPLE_QUESTIONS = [
 
 function Welcome() {
   const { mode } = usePreferences()
+  const docsAvailable = !!useMe().data?.workspace
   return (
     <div className="flex flex-1 flex-col justify-center gap-8 pb-12">
       <div className="flex flex-col gap-2">
@@ -28,12 +30,14 @@ function Welcome() {
           Hôm nay bạn muốn hỏi gì?
         </h1>
         <p className="max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {mode === 'docs'
-            ? 'Chế độ Tài liệu: trả lời từ tài liệu đã nạp và ghi rõ nguồn. Không có trong tài liệu thì nói không có.'
-            : 'Chế độ Chat tự do: trò chuyện trực tiếp với Gemini, không dùng tài liệu.'}
+          {!docsAvailable
+            ? 'Bạn đang dùng Chat tự do: trò chuyện trực tiếp với Gemini. Muốn hỏi tài liệu của cửa hàng, nhờ admin thêm tài khoản vào cửa hàng.'
+            : mode === 'docs'
+              ? 'Chế độ Tài liệu: trả lời từ tài liệu đã nạp và ghi rõ nguồn. Không có trong tài liệu thì nói không có.'
+              : 'Chế độ Chat tự do: trò chuyện trực tiếp với Gemini, không dùng tài liệu.'}
         </p>
       </div>
-      {mode === 'docs' && (
+      {docsAvailable && mode === 'docs' && (
         <div className="grid gap-3 sm:grid-cols-2">
           {SAMPLE_QUESTIONS.map((q) => (
             <ThreadPrimitive.Suggestion

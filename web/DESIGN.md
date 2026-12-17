@@ -95,3 +95,16 @@ Không dùng:
 - Tạo kho: ô nhập + nút **Tạo kho** dưới danh sách; chưa có kho thì khối rỗng `bg-muted/50` hướng dẫn và ô nhập tự nhận con trỏ, vùng tải tệp ẩn đi.
 - Xóa kho dùng AlertDialog nêu số tài liệu sẽ mất và gợi ý tắt thay vì xóa (theo ui-ux-pro-max: xác nhận trước thao tác không hoàn tác được; báo thành công bằng toast).
 - Đổi tên tại chỗ như đổi tên hội thoại. Menu của Radix đóng thì trả con trỏ về nút `…`; ở đây nút còn nên phải chặn (`onCloseAutoFocus`) và tự đặt con trỏ vào ô nhập.
+
+## Đăng nhập và quản trị (17/12/2026)
+
+Chọn theo ui-ux-pro-max (form: nhãn luôn hiện, lỗi ngay dưới ô, tập trung vào ô sai đầu tiên; xác thực: cho dán, cho trình quản lý mật khẩu điền, nút hiện/ẩn mật khẩu) và rà bằng impeccable (bộ dò không báo lỗi; tương phản đo thật đều trên 4,5:1).
+
+- **Khách:** màn hình chào ở giữa trang (tiêu đề, một đoạn giới thiệu, nút Đăng nhập đen + Đăng ký viền); thanh bên chỉ có tên ứng dụng và khối Đăng nhập/Đăng ký ở cuối. Không có nút Cuộc trò chuyện mới.
+- **Hộp thoại Đăng nhập/Đăng ký:** một `Dialog` (shadcn), rộng `sm:max-w-md`, chuyển qua lại bằng liên kết gạch chân ở cuối. Ô mật khẩu có bộ đếm `x/15` bên phải dòng gợi ý. Lỗi từng ô: chữ `text-xs text-destructive` có biểu tượng, ô viền đỏ, `aria-invalid` + `aria-describedby`. Lỗi chung (sai mật khẩu, bị khóa): khung `bg-danger-soft` ở đầu form, `role="alert"`, nhận con trỏ.
+- **Bắt buộc đổi mật khẩu** (mật khẩu tạm): chỉ dựng hộp thoại trên nền trắng, không dựng thanh bên và trang (api từ chối mọi route khác); không đóng được, có nút Đăng xuất.
+- **Khối tài khoản** cuối thanh bên: chữ cái đầu trong vòng tròn `bg-sidebar-primary text-sidebar-primary-foreground`, tên, dòng phụ "cửa hàng · vai trò". Menu: `@tên`, số câu đã hỏi trong 24 giờ, Quản trị hệ thống (admin), chọn workspace (admin chính, menu con dạng radio), Đổi mật khẩu, Đăng xuất.
+- **Trang Quản trị** (`/quan-tri`): Tabs của shadcn, mục đang mở lưu ở `?muc=`. Màn hình hẹp: lưới 2 cột để thấy mọi tab (cuộn ngang làm tab đang chọn bị che). Danh sách dùng chung kiểu `ul.divide-y rounded-xl border bg-card`; mỗi dòng: vòng tròn chữ cái `bg-muted`, tên đậm, `@tên đăng nhập`, nhãn trạng thái (`bg-src-warn-soft text-src-warn` cho Chờ đổi mật khẩu, `bg-danger-soft text-destructive` cho Đã khóa), dòng phụ vai trò · cửa hàng · lần đăng nhập cuối; nút `…` chỉ có thao tác người đó được phép (giống `can_manage` ở api).
+- **Thao tác không hoàn tác** (xóa tài khoản, xóa cửa hàng, đưa ra khỏi cửa hàng, thu quyền admin): AlertDialog nêu rõ hậu quả. Xóa cửa hàng phải gõ đúng tên mới bật nút.
+- **Mật khẩu tạm** khi tạo tài khoản: ô chữ đơn cách sinh sẵn (4 từ + 4 số), nút tạo lại và sao chép.
+

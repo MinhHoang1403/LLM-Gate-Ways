@@ -1,7 +1,7 @@
 # Kế hoạch: đăng nhập, workspace và phân quyền
 
 > Phần 2 trong hướng "nhúng vào website bán hàng" (CLAUDE.md, Nhật ký 16/12/2026).
-> Trạng thái: **bản thiết kế chờ chủ dự án duyệt**, chưa code.
+> Trạng thái: **đã làm xong** (17/12/2026), chủ dự án duyệt 5 điểm ở mục 10 theo đề xuất. Chỗ làm khác bản thiết kế ghi ở mục 11.
 > Làm xong phần này thì bỏ câu "Không có đăng nhập" trong CLAUDE.md và kế hoạch MVP.
 
 ## 0. Mục tiêu
@@ -97,17 +97,17 @@ Dữ liệu cửa hàng A có thể lọt sang B ở bốn chỗ: **cơ sở d�
 
 RLS là cơ chế Postgres tự lọc từng dòng dữ liệu theo điều kiện, kể cả khi code quên lọc. OWASP ghi rõ lọc trong code chỉ là lớp phụ, "not a complete tenant-isolation boundary".
 
-- api chuyển sang kết nối bằng một tài khoản Postgres riêng (`llm_app`), **không phải superuser và không có quyền BYPASSRLS** (quyền vượt qua RLS). Hiện api dùng `POSTGRES_USER`, là superuser nên RLS không có tác dụng.
+- api chuyển sang kết nối bằng một tài khoản Postgres riêng (`llm_app`), **không phải superuser và không có quyền BYPASSRLS** (quyền vượt qua RLS). Trước đây api dùng `POSTGRES_USER`, là superuser nên RLS không có tác dụng; lệnh `app.cli chuan-bi-db` (chạy mỗi lần api khởi động) tạo `llm_app` và cấp quyền trên bảng.
 - Migration và các việc của hệ thống (đồng bộ lúc khởi động) vẫn chạy bằng tài khoản chủ bảng.
-- Đầu mỗi giao dịch, api đặt `SET LOCAL app.workspace_id = ...`. Chính sách RLS trên `stores`, `documents`, `conversations`, `messages` chỉ cho thấy dòng có `workspace_id` trùng. **Không đặt thì không thấy dòng nào.** Theo OWASP: thiếu thì phải lỗi, không được trả dữ liệu không lọc.
+- Đầu mỗi giao dịch, api đặt `app.user_id` và `app.workspace_id` (`set_config(..., true)`, chỉ sống trong giao dịch). Chính sách RLS: `stores`, `documents` chỉ cho thấy dòng có `workspace_id` trùng; `conversations` phải đúng người và đúng workspace; `messages` không có cột `workspace_id`, chỉ cho thấy tin nhắn của hội thoại thấy được. **Không đặt thì không thấy dòng nào.** Theo OWASP: thiếu thì phải lỗi, không được trả dữ liệu không lọc.
 - Test bắt buộc chạy trên Postgres thật, không phải SQLite: hai workspace dùng chung các kết nối trong bể kết nối, kiểm tra không lẫn dữ liệu.
 
 ### Lớp 4. Gemini chỉ tìm trong kho của workspace
 
 - Mọi kho của mọi cửa hàng nằm chung trong một dự án Google (một API key). File Search chỉ tìm trong các kho được ghi tên trong lời gọi (`file_search_store_names`).
 - api chỉ gửi cho core **các kho đang bật của đúng workspace** người hỏi, lấy qua lớp 2 và 3. Core không giữ danh sách kho.
-- Tài liệu của Google không viết thẳng câu "chỉ tìm trong các kho được nêu". Mình đã kiểm bằng lời gọi thật: tắt kho thì câu hỏi không còn trúng tài liệu của kho đó. Phần này sẽ **kiểm lại bằng lời gọi thật với hai workspace** trước khi xong.
-- Đồng bộ lúc khởi động: kho có trên Google mà chưa có trong cơ sở dữ liệu thì vào mục **"Chưa gán"**, chỉ admin chính thấy và gán cho workspace. Không còn tự đưa vào workspace nào cả. Bản hiện tại đang tự nhận kho; đó là chỗ sẽ gây lộ nếu không sửa.
+- Tài liệu của Google không viết thẳng câu "chỉ tìm trong các kho được nêu". Mình đã kiểm bằng lời gọi thật: tắt kho thì câu hỏi không còn trúng tài liệu của kho đó. Đã **kiểm lại bằng lời gọi thật với hai workspace** (mục 11).
+- Đồng bộ lúc khởi động: kho có trên Google mà chưa có trong cơ sở dữ liệu thì vào mục **"Chưa gán"**, chỉ admin chính thấy và gán cho workspace. Không còn tự đưa vào workspace nào cả (bản trước tự nhận kho, đã sửa).
 
 ### Lớp 5. Trình duyệt
 
@@ -167,7 +167,7 @@ Không ghi mật khẩu hay mã phiên.
 - Tạo admin chính bằng lệnh trên máy chủ, có hỏi mật khẩu:
 
   ```powershell
-  docker compose exec api python -m app.cli tao-admin-chinh
+  docker compose exec -it api python -m app.cli tao-admin-chinh
   ```
 
   Lệnh từ chối nếu đã có admin chính.
@@ -197,7 +197,7 @@ Không ghi mật khẩu hay mã phiên.
 
 Mọi cửa hàng dùng chung một API key, nên một cửa hàng (hay người đăng ký tự do) hỏi dồn dập sẽ làm cả hệ thống bị 429.
 
-- **Phần này:** giới hạn số câu mỗi ngày theo vai, ghi trong `core/config.toml` (đề xuất: thường 30, thành viên workspace 300, admin chính không giới hạn). Đếm từ bảng `messages`, không cần bảng mới.
+- **Phần này:** giới hạn số câu trong 24 giờ theo vai (thường 30, thành viên workspace 300, admin chính không giới hạn), chỉnh bằng `DAILY_MESSAGES_USER`, `DAILY_MESSAGES_MEMBER` trong `.env`. Đếm từ bảng `messages`, không cần bảng mới.
 - Thêm công tắc `allow_registration` để tắt đăng ký tự do khi cần.
 - **Phần 4:** hạn mức theo workspace, trần chi tiêu, và gói trả phí.
 
@@ -226,7 +226,7 @@ Dùng **ui-ux-pro-max** khi thiết kế và **impeccable** (shape trước khi 
   - bấm gửi mà lỗi thì con trỏ nhảy về tóm tắt lỗi;
   - nút có trạng thái đang xử lý;
   - **cho dán và cho trình quản lý mật khẩu tự điền** (`autocomplete="username"`, `new-password`, `current-password`).
-- Đăng ký thành công: tự đăng nhập, tải lại trang, thông báo "Chào …".
+- Đăng ký thành công: tự đăng nhập, tải lại trang.
 
 ### 8.3. Chưa đăng nhập
 
@@ -237,7 +237,7 @@ Màn chat hiện lời chào và hai nút Đăng nhập / Đăng ký thay cho ô
 - **Tài khoản:**
   - bảng gồm tên, tên đăng nhập, workspace, vai (nhãn chữ, không chỉ dựa vào màu), trạng thái, lần đăng nhập gần nhất, menu thao tác;
   - có ô tìm kiếm; admin chính có thêm bộ lọc theo workspace;
-  - điện thoại hiện thành thẻ thay cho bảng;
+  - mỗi tài khoản một dòng trong danh sách (không dùng bảng), nên điện thoại không tràn;
   - menu chỉ hiện những thao tác người đó được làm (bảng quyền ở mục 2).
 - **Workspace** (chỉ admin chính):
   - danh sách gồm số thành viên, kho, tài liệu;
@@ -249,7 +249,7 @@ Màn chat hiện lời chào và hai nút Đăng nhập / Đăng ký thay cho ô
 
 | Khối | Thay đổi |
 |---|---|
-| db | Bảng mới `users`, `sessions`, `workspaces`, `audit_logs`; cột `workspace_id` ở `stores`, `documents`, `conversations`, `messages`; `user_id` ở `conversations`; tài khoản Postgres `llm_app` và chính sách RLS (migration) |
+| db | Bảng mới `users`, `sessions`, `workspaces`, `audit_logs`; cột `workspace_id` ở `stores`, `documents`, `conversations`; `user_id` ở `conversations`; tài khoản Postgres `llm_app` và chính sách RLS (migration) |
 | api | `auth` (đăng ký, đăng nhập, đăng xuất, `me`, đổi mật khẩu), `admin/users`, `admin/workspaces`, `admin/audit`; hàm dùng chung xác định người dùng hiện tại; sửa mọi route cũ theo bảng quyền; lệnh `app.cli`; chống CSRF; giới hạn số câu theo vai |
 | core | Không đổi (đã nhận danh sách kho theo từng câu hỏi) |
 | web | Nút và hộp thoại đăng nhập/đăng ký, menu người dùng, màn chưa đăng nhập, trang Quản trị, ô chọn workspace cho admin chính, trang Tài liệu theo workspace |
@@ -277,6 +277,22 @@ Mỗi điểm đều có đề xuất mặc định; nếu bạn không đổi t
 3. **Độ dài mật khẩu tối thiểu:** đề xuất **15 ký tự** theo NIST và OWASP (khi không có xác thực hai lớp), khuyến khích dùng cụm từ như "ao thun may xanh 2026". Có thể hạ xuống 8, nhưng sẽ yếu hơn so với hai nguồn này.
 4. **Nhân viên có được xóa cả kho không?** Đề xuất: **không**, chỉ admin xóa. Nhân viên vẫn tạo kho, nạp và xóa từng tài liệu.
 5. **Có làm lớp RLS của Postgres (lớp 3) không?** Đề xuất: **có**. Đây là lớp chặn cuối khi code có sơ suất. Thêm khoảng nửa ngày, và test phải chạy trên Postgres.
+
+## 11. Đã làm (17/12/2026)
+
+Khác bản thiết kế:
+
+- Giới hạn số câu để trong `.env` thay vì `core/config.toml`: api đếm và chặn, core không biết người dùng.
+- `messages` không thêm cột `workspace_id`; RLS lọc qua hội thoại (mục 3, lớp 3).
+- Danh sách tài khoản là danh sách dòng, không phải bảng.
+- Tài khoản mang mật khẩu tạm chỉ thấy hộp thoại đổi mật khẩu (api trả 403 mọi route khác tới khi đổi).
+
+Đã kiểm:
+
+- api 60 test (SQLite): ma trận quyền theo vai, hai cửa hàng gọi id của nhau → 404, phiên, khóa tài khoản, CSRF. Thử bỏ từng bộ lọc (tài khoản, kho) và bỏ kiểm CSRF thì test báo lỗi.
+- Postgres thật bằng tài khoản `llm_app`: không phải superuser, không BYPASSRLS; chưa đặt phạm vi thì không thấy dòng nào; ghi dòng sang workspace khác bị chặn; không đọc được `alembic_version`.
+- Gọi Gemini thật với hai cửa hàng, mỗi bên một kho riêng: hỏi từ cửa hàng này không trích file của cửa hàng kia.
+- Trình duyệt: khách, đăng ký (lỗi từng ô, tự đăng nhập), tài khoản thường chỉ Chat tự do, nhân viên hỏi tài liệu và không có Xóa kho, admin chính chọn workspace, tạo cửa hàng và tài khoản, cấp quyền admin, mật khẩu tạm bắt đổi, admin cửa hàng chỉ thấy người của mình, xóa cửa hàng phải gõ tên, điện thoại 375px.
 
 ## Nguồn
 

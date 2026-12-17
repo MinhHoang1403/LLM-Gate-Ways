@@ -6,7 +6,9 @@
 
 - Đọc eval/questions.csv (cột: group, question, followup, expected, expected_file).
 - Gọi khối api như một hệ thống bên ngoài (qua Caddy, mặc định http://127.0.0.1:8080):
-  tạo hội thoại, gửi tin nhắn chế độ Tài liệu, đọc SSE, xong thì xóa hội thoại thử.
+  đăng nhập bằng EVAL_USERNAME/EVAL_PASSWORD trong .env (nhân viên của cửa hàng có tài liệu
+  mẫu, vì chế độ Tài liệu chỉ tìm trong kho của cửa hàng người hỏi), tạo hội thoại, gửi tin
+  nhắn chế độ Tài liệu, đọc SSE, xong thì xóa hội thoại thử.
 - Chấm tự động phần chấm được: nguồn trả lời (source), file trích dẫn có đúng file mong đợi.
 - Nhờ Gemini so câu trả lời với đáp án mẫu (prompt ở eval/prompts/judge.md).
 - Ghi eval/results.csv, in tỉ lệ đúng theo nhóm và so với ngưỡng.
@@ -170,6 +172,25 @@ def evaluate(row, answer: Answer, gemini, model) -> tuple[bool, str]:
     return judge(gemini, model, question, row["expected"], answer.text)
 
 
+def login(client: httpx.Client, env: dict[str, str]) -> bool:
+    """Đăng nhập, gắn mã chống CSRF vào header cho các yêu cầu sau."""
+    username = os.environ.get("EVAL_USERNAME") or env.get("EVAL_USERNAME")
+    password = os.environ.get("EVAL_PASSWORD") or env.get("EVAL_PASSWORD")
+    if not username or not password:
+        print("Thiếu EVAL_USERNAME, EVAL_PASSWORD trong .env (tài khoản nhân viên để hỏi).")
+        return False
+    resp = client.post("/api/auth/login", json={"username": username, "password": password})
+    if resp.status_code != 200:
+        print(f"Không đăng nhập được: {resp.json().get('detail')}")
+        return False
+    me = resp.json()
+    if me["user"]["must_change_password"] or me["workspace"] is None:
+        print("Tài khoản thử phải thuộc cửa hàng có tài liệu mẫu và đã đổi mật khẩu tạm.")
+        return False
+    client.headers["X-CSRF-Token"] = me["csrf_token"]
+    return True
+
+
 def run_row(client: httpx.Client, row, args) -> Answer:
     """Tạo hội thoại riêng cho câu hỏi; nhóm followup hỏi 2 lượt và chấm lượt 2."""
     cid = client.post("/api/conversations", json={}).raise_for_status().json()["id"]
@@ -211,7 +232,8 @@ def main() -> int:
     parser.add_argument("--keep", action="store_true", help="giữ lại các hội thoại thử")
     args = parser.parse_args()
 
-    key = os.environ.get("GEMINI_API_KEY") or read_env(ENV_FILE).get("GEMINI_API_KEY")
+    env = read_env(ENV_FILE)
+    key = os.environ.get("GEMINI_API_KEY") or env.get("GEMINI_API_KEY")
     if not key:
         print("Thiếu GEMINI_API_KEY (trong .env ở thư mục gốc) để chấm bằng Gemini.")
         return 2
@@ -225,6 +247,8 @@ def main() -> int:
     results = []
     timeout = httpx.Timeout(10, read=180)
     with httpx.Client(base_url=args.base_url, timeout=timeout) as client:
+        if not login(client, env):
+            return 2
         for i, row in enumerate(rows, 1):
             print(f"[{i}/{len(rows)}] {row['group']}: {row['question']}", flush=True)
             answer = run_row(client, row, args)

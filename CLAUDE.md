@@ -15,7 +15,7 @@ Trang chat giống ChatGPT/Claude/Gemini, người dùng chọn model và mức 
 
 Kết nối Gemini bằng **API key** (không dùng cookie gemini.google.com, không dùng Gems).
 
-**Không có đăng nhập** (chủ dự án yêu cầu, để mở là test ngay). Vì vậy cổng `web` chỉ mở trên `127.0.0.1:8080`; không mở ra LAN/Internet khi chưa thêm đăng nhập.
+**Có đăng nhập, cửa hàng (workspace), phân quyền** (`docs/ke-hoach-dang-nhap-phan-quyen.md`): admin chính duy nhất (tạo bằng `python -m app.cli tao-admin-chinh`), admin cửa hàng, nhân viên, tài khoản thường tự đăng ký (chỉ Chat tự do). Dữ liệu tách theo cửa hàng ở 5 lớp, có Postgres RLS (api kết nối bằng `llm_app`). Chưa có HTTPS nên cổng `web` vẫn chỉ mở trên `127.0.0.1:8080`.
 
 Bốn khối, chạy bằng Docker Compose:
 
@@ -35,7 +35,7 @@ Repo GitHub: https://github.com/MinhHoang1403/LLM-Gate-Ways (nhánh chính `main
 | File | Dùng khi |
 |---|---|
 | `docs/ke-hoach-llm-gateway.md` | **Kế hoạch MVP, nguồn sự thật chính.** Đọc mục liên quan trước khi làm mỗi phần |
-| `docs/ke-hoach-dang-nhap-phan-quyen.md` | Thiết kế đăng nhập, workspace, phân quyền (chờ duyệt) |
+| `docs/ke-hoach-dang-nhap-phan-quyen.md` | Đăng nhập, workspace, phân quyền (đã làm; mục 11 ghi chỗ khác thiết kế) |
 | `docs/ke-hoach-san-pham-day-du.md` | Kế hoạch sản phẩm đầy đủ. Chỉ tham khảo, không làm khi chưa được yêu cầu |
 | `rules.md` | Quy tắc làm việc |
 
@@ -71,7 +71,7 @@ Nơi để những thứ hay phải chỉnh (không viết cứng trong code):
 
 - Prompt: `core/prompts/*.md`, `eval/prompts/judge.md`
 - Model, mức suy luận, bật/tắt tìm web, từ khóa cấm, tên trợ lý: `core/config.toml`
-- Khóa bí mật (Gemini API key, mật khẩu Postgres), số lượt lịch sử: `.env` (mẫu `.env.example`)
+- Khóa bí mật (Gemini API key, mật khẩu Postgres, `APP_DB_PASSWORD`, tài khoản eval), số lượt lịch sử, giới hạn số câu theo vai: `.env` (mẫu `.env.example`)
 - Kho tài liệu: tạo, bật/tắt, xóa trên trang Tài liệu (bảng `stores`), không cấu hình trong `.env`
 
 ## Làm giao diện (khối web)
@@ -89,6 +89,8 @@ Kết quả chọn (màu, font, khoảng cách) ghi vào `web/DESIGN.md` để c
 docker compose up --build                             # chạy cả hệ thống tại http://localhost:8080
 docker compose watch                                  # khi phát triển: sửa code tự cập nhật container
 docker compose logs -f api core                       # xem log
+docker compose exec -it api python -m app.cli tao-admin-chinh      # tạo admin chính (một lần)
+docker compose exec -it api python -m app.cli dat-lai-mat-khau admin # đặt lại mật khẩu
 cd core; cargo test; cargo fmt; cargo clippy -- -D warnings
 cd api; uv run pytest; uv run ruff check .
 cd web; npm run dev; npm run build
@@ -128,6 +130,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ✅ | Kết quả: tài liệu 96%, hỏi tiếp 100%, ngoài tài liệu 100%, bị chặn 100% (đều đạt ngưỡng). Không cần chỉnh prompt hay tài liệu |
 | – | Sau MVP: báo lỗi Gemini theo nguyên nhân, nhiều kho tài liệu, rà soát toàn hệ thống | ✅ | core 28 test, api 24 test; tsc, eslint, clippy, ruff sạch; thử thật trên trình duyệt. Chi tiết ở Nhật ký |
 | – | Quản lý kho trên giao diện (phần 1 của hướng nhúng vào website) | ✅ | core 27 test, api 29 test; thử thật: tạo kho, nạp, hỏi, tắt, đổi tên, xóa. Phần 2–4 (đăng nhập, widget, máy chủ) chưa làm |
+| – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 60 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -208,3 +211,9 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Lỗi đã sửa khi thử: chọn Đổi tên thì ô nhập không nhận con trỏ vì menu Radix trả con trỏ về nút `…` (nút vẫn còn); chặn bằng `onCloseAutoFocus` và tự đặt con trỏ. Lưu ý khi thử: khung trình duyệt chạy nền chỉ chạy xong hiệu ứng đóng menu khi chụp màn hình, kiểm bằng script ngay sau đó dễ báo sai; bấm theo tọa độ trong khung bị co dễ trượt, nên bấm theo tham chiếu phần tử.
   - Thử thật: tạo kho "Nội bộ nhân viên (thử)", nạp sổ tay nhân viên giả lập, hỏi "bao nhiêu ngày phép" trả lời đúng file ngay; tắt kho thì báo không có; đổi tên; xóa qua hộp xác nhận (Google chỉ còn kho `thoi-trang-may`); kho chính vẫn trả lời đúng; điện thoại không tràn.
 - **16/12/2026** · Nghiên cứu và thiết kế đăng nhập, workspace, phân quyền (`docs/ke-hoach-dang-nhap-phan-quyen.md`, chưa code): admin chính duy nhất (tạo bằng lệnh), admin workspace do admin chính bổ nhiệm, nhân viên, tài khoản thường tự đăng ký. Tách dữ liệu 5 lớp: workspace lấy từ phiên, truy vấn lọc theo workspace (khác workspace trả 404), RLS Postgres với tài khoản `llm_app` không phải superuser (hiện api dùng superuser nên RLS sẽ vô hiệu nếu không đổi), Gemini chỉ nhận kho của workspace, tải lại trang khi đổi tài khoản. Nguồn: OWASP (Password Storage, Session, CSRF, Authentication, Multi-Tenant, IDOR, Authorization), NIST 800-63B-4, FastAPI (pwdlib). Phát hiện: đồng bộ lúc khởi động đang tự nhận mọi kho trên Google, phải đổi sang mục "Chưa gán" khi có workspace. 5 điểm chờ chủ dự án quyết định (mục 10).
+- **17/12/2026** · Đăng nhập, workspace, phân quyền (nhánh `feature/dang-nhap-phan-quyen`; chủ dự án duyệt 5 điểm theo đề xuất: khách không chat, tài khoản thường Chat tự do 30 câu/24 giờ, mật khẩu ≥ 15 ký tự, chỉ admin xóa cả kho, có RLS):
+  - api: bảng `users`, `sessions`, `workspaces`, `audit_logs` (migration `b6f1c2d9a7e4`, tự tạo workspace "Thời Trang Mây" chứa kho cũ); mật khẩu Argon2id (pwdlib); phiên lưu băm SHA-256 của mã 256 bit trong cookie HttpOnly; chống CSRF (Sec-Fetch-Site/Origin + mã riêng mỗi phiên); khóa 15 phút sau 10 lần sai; giới hạn theo IP; route `/api/auth/*`, `/api/admin/*`; lệnh `app.cli` (`chuan-bi-db`, `tao-admin-chinh`, `dat-lai-mat-khau`). Kho lạ trên Google vào "Chưa gán" thay vì tự nhận.
+  - RLS: api dùng tài khoản `llm_app` (không superuser, không BYPASSRLS), đặt `app.user_id`, `app.workspace_id` mỗi giao dịch (`after_begin`); việc hệ thống (CLI, đồng bộ, nạp tệp nền, route admin) dùng `OwnerSession`. Kiểm bằng psql: chưa đặt phạm vi thì 0 dòng, ghi sang workspace khác bị chặn.
+  - web: khối tài khoản cuối thanh bên, hộp thoại Đăng nhập/Đăng ký (tự đăng nhập sau đăng ký), màn hình khách, hộp thoại bắt buộc đổi mật khẩu tạm, trang `/quan-tri` (tài khoản, cửa hàng, kho chưa gán, nhật ký), chọn workspace cho admin chính, Tài liệu theo cửa hàng.
+  - Lỗi tìm và sửa khi thử trên trình duyệt: (1) gửi form lỗi không đưa con trỏ vào ô sai: tìm `aria-invalid` ngay trong lúc xử lý sự kiện, khi React chưa vẽ lại; nay tìm trong `requestAnimationFrame`. (2) Tài khoản mật khẩu tạm: thanh bên báo "Không tải được danh sách" sau hộp thoại vì api trả 403; nay chỉ dựng hộp thoại. (3) Tài khoản chưa thuộc cửa hàng bị ghi đè lựa chọn chế độ đã lưu sang Chat tự do; nay chỉ đổi giá trị đang dùng (`setDocsAvailable`), không ghi đè. (4) Thanh tab trang Quản trị: hiện thanh cuộn dọc (`overflow-x-auto` kéo theo trục dọc, tab cao hơn khung 1px) và trên điện thoại tab đang chọn bị che; nay lưới 2 cột trên màn hẹp. (5) Gợi ý tên đăng nhập ở form tạo tài khoản thiếu "gạch ngang"; gom quy tắc vào `lib/auth.ts`. (6) Số câu đã hỏi không cập nhật sau mỗi câu trả lời; nay làm mới `ME_KEY`.
+  - Tài khoản đang có: `admin` (admin chính), `nv_may`, `eval_bot` (nhân viên Thời Trang Mây). Tài khoản và cửa hàng thử đã xóa sau khi thử.

@@ -36,17 +36,37 @@ function load(): Preferences {
   }
 }
 
-let current = load()
+/** Lựa chọn đã lưu (đúng như người dùng chọn) */
+let saved = load()
+/**
+ * Tài khoản chưa thuộc cửa hàng nào chỉ có Chat tự do. Chỉ đổi giá trị đọc ra, không ghi đè lựa
+ * chọn đã lưu: người khác đăng nhập trên cùng máy vẫn giữ chế độ của họ.
+ */
+let docsAvailable = true
+let current = saved
 const listeners = new Set<() => void>()
 
+function refresh() {
+  current = docsAvailable || saved.mode === 'chat' ? saved : { ...saved, mode: 'chat' }
+  listeners.forEach((l) => l())
+}
+
+/** Lựa chọn đang có hiệu lực (đọc lúc gửi trong lib/runtime.ts và trong giao diện). */
 export function getPreferences(): Preferences {
   return current
 }
 
 export function setPreferences(patch: Partial<Preferences>) {
-  current = { ...current, ...patch }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(current))
-  listeners.forEach((l) => l())
+  saved = { ...saved, ...patch }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+  refresh()
+}
+
+/** App.tsx gọi khi biết người đang đăng nhập có thuộc cửa hàng nào không. */
+export function setDocsAvailable(value: boolean) {
+  if (value === docsAvailable) return
+  docsAvailable = value
+  refresh()
 }
 
 function subscribe(listener: () => void) {
