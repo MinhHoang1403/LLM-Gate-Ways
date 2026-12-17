@@ -274,7 +274,7 @@ Mỗi điểm đều có đề xuất mặc định; nếu bạn không đổi t
 
 1. **Người chưa đăng nhập có được chat không?** Đề xuất: **không**, để người lạ không dùng hạn mức Gemini.
 2. **Tài khoản thường có được Chat tự do không?** Đề xuất: **có**, giới hạn 30 câu mỗi ngày.
-3. **Độ dài mật khẩu tối thiểu:** đề xuất **15 ký tự** theo NIST và OWASP (khi không có xác thực hai lớp), khuyến khích dùng cụm từ như "ao thun may xanh 2026". Có thể hạ xuống 8, nhưng sẽ yếu hơn so với hai nguồn này.
+3. **Độ dài mật khẩu tối thiểu:** đề xuất **15 ký tự** theo NIST và OWASP (khi không có xác thực hai lớp), khuyến khích dùng cụm từ như "ao thun may xanh 2026". Có thể hạ xuống 8, nhưng sẽ yếu hơn so với hai nguồn này. *Cập nhật 17/12/2026:* chủ dự án hạ xuống **11** (`PASSWORD_MIN_LENGTH=11` trong `.env`); mặc định trong code vẫn là 15.
 4. **Nhân viên có được xóa cả kho không?** Đề xuất: **không**, chỉ admin xóa. Nhân viên vẫn tạo kho, nạp và xóa từng tài liệu.
 5. **Có làm lớp RLS của Postgres (lớp 3) không?** Đề xuất: **có**. Đây là lớp chặn cuối khi code có sơ suất. Thêm khoảng nửa ngày, và test phải chạy trên Postgres.
 

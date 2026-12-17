@@ -225,4 +225,5 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Admin chính đổi mật khẩu: kết quả trả về mất workspace đang chọn (phiên vẫn giữ); nay trả đúng.
   - Web: hai tab cùng trình duyệt, tab kia đăng nhập tài khoản khác thì tab này vẫn hiện người cũ nhưng nạp dữ liệu người mới. Nay đọc lại `/me` mỗi lần quay lại tab và khi gặp 401/403, người hay cửa hàng đổi thì tải lại trang (thử thật: gửi câu hỏi ở tab cũ → tải lại thành tài khoản mới, không tạo hội thoại nhầm).
   - Dọn: bộ đệm pytest, ruff, `__pycache__`, `eval/results.csv`. `core/target` vẫn chưa xóa được (rust-analyzer của trình soạn thảo giữ file). Image `fallback` gắn cho bản đã kiểm này.
+- **17/12/2026** · Theo yêu cầu chủ dự án: hạ độ dài mật khẩu tối thiểu xuống 11 (`PASSWORD_MIN_LENGTH=11` trong `.env`, áp dụng cho mọi tài khoản; mặc định trong code vẫn 15, thêm dòng mẫu vào `.env.example`). Xóa admin chính `admin` (hội thoại của nó chuyển sang chưa có chủ trước khi xóa), tạo admin chính mới `admin14` bằng `app.cli tao-admin-chinh` (nhận lại 1 hội thoại cũ, ở cửa hàng Thời Trang Mây). Đã thử đăng nhập qua cổng 8080. Tài khoản hiện có: `admin14` (admin chính), `nv_may`, `eval_bot`.
 

@@ -62,7 +62,7 @@ Mở http://localhost:8080. Lần đầu build lõi Rust mất vài phút; các 
 
 ### Tài khoản
 
-Lần đầu, tạo **admin chính** (chỉ có một, quản lý mọi cửa hàng và tài khoản). Lệnh hỏi mật khẩu, tối thiểu 15 ký tự, nên dùng một cụm từ dễ nhớ:
+Lần đầu, tạo **admin chính** (chỉ có một, quản lý mọi cửa hàng và tài khoản). Lệnh hỏi mật khẩu (độ dài tối thiểu đặt bằng `PASSWORD_MIN_LENGTH` trong `.env`, mặc định 15), nên dùng một cụm từ dễ nhớ:
 
 ```powershell
 docker compose exec -it api python -m app.cli tao-admin-chinh
