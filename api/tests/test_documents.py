@@ -159,3 +159,49 @@ def test_store_of_document_name():
 def test_guess_mime():
     assert file_search.guess_mime("a.MD") == "text/markdown"
     assert file_search.guess_mime("a.pdf") == "application/pdf"
+
+
+async def test_sync_drops_stores_deleted_on_google(client, monkeypatch):
+    """Lỗi cũ: kho xóa trên AI Studio vẫn nằm trong bảng; đọc tài liệu của nó trả 404 làm hỏng
+    cả lần đồng bộ, và chế độ Tài liệu vẫn gửi tên kho đó cho Gemini."""
+    await add_store("fileSearchStores/con")
+    await add_store("fileSearchStores/mat")
+    listed: list[list[str]] = []
+
+    async def project_stores():
+        return [("fileSearchStores/con", "Còn")]
+
+    async def fake_list(stores):
+        listed.append(sorted(stores))
+        return []
+
+    monkeypatch.setattr(file_search, "list_project_stores", project_stores)
+    monkeypatch.setattr(file_search, "list_documents", fake_list)
+    await documents.sync_with_store()
+    assert listed == [["fileSearchStores/con"]], "không đọc tài liệu của kho đã mất"
+    names = [s["name"] for s in (await client.get("/api/stores")).json()]
+    assert names == ["fileSearchStores/con"]
+
+
+async def test_delete_document_already_gone_on_google(client, monkeypatch):
+    """Tài liệu đã mất trên Google (404) vẫn xóa được dòng trên giao diện, không báo lỗi mãi."""
+    from google.genai import errors as genai_errors
+
+    await add_store("fileSearchStores/x")
+
+    async def fake_upload(*_args):
+        return "fileSearchStores/x/documents/abc"
+
+    class FakeDocuments:
+        async def delete(self, **_kwargs):
+            raise genai_errors.ClientError(404, {"error": {"message": "not found"}})
+
+    class FakeClient:
+        class aio:  # noqa: N801 (giống cấu trúc client.aio của google-genai)
+            class file_search_stores:  # noqa: N801
+                documents = FakeDocuments()
+
+    monkeypatch.setattr(file_search, "upload", fake_upload)
+    monkeypatch.setattr(file_search, "_client", lambda: FakeClient)
+    doc = (await client.post("/api/documents", files=FILE)).json()
+    assert (await client.delete(f"/api/documents/{doc['id']}")).status_code == 204

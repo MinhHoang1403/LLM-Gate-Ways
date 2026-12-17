@@ -187,3 +187,20 @@ def test_make_title_cuts_at_word_boundary():
 def test_make_title_short_and_spaces():
     assert make_title("  Phí   giao hàng\nthế nào? ") == "Phí giao hàng thế nào?"
     assert make_title("a" * 100) == "a" * (TITLE_CHARS - 1) + "…"
+
+
+async def test_answer_not_saved_when_conversation_deleted_mid_stream(client, monkeypatch):
+    """Xóa hội thoại trong lúc đang trả lời: không ghi câu trả lời mồ côi (khóa ngoại báo lỗi)."""
+    cid = (await client.post("/api/conversations", json={})).json()["id"]
+
+    async def delete_then_answer(_payload):
+        assert (await client.delete(f"/api/conversations/{cid}")).status_code == 204
+        yield "text", {"text": "Xin chào"}
+        yield "done", {"latency_ms": 1}
+
+    monkeypatch.setattr(core_client, "stream_answer", delete_then_answer)
+    resp = await client.post(
+        f"/api/conversations/{cid}/messages", json={"message": "Chào", "mode": "chat"}
+    )
+    assert resp.status_code == 200
+    assert (await client.get(f"/api/conversations/{cid}/messages")).status_code == 404

@@ -1,18 +1,19 @@
 """Đếm số câu hỏi trong 24 giờ qua và giới hạn theo vai.
 
 Việc của file này: mọi cửa hàng dùng chung một API key Gemini, nên mỗi người có giới hạn số câu
-(docs/ke-hoach-dang-nhap-phan-quyen.md mục 7). Đếm thẳng từ bảng messages, không cần bảng mới.
+(docs/ke-hoach-dang-nhap-phan-quyen.md mục 7). Mỗi lần gửi câu hỏi (kể cả Tạo lại) ghi một dòng
+vào bảng usage_events; không đếm từ messages vì xóa hội thoại hay bấm Tạo lại sẽ lách được.
 Tính theo 24 giờ gần nhất (không theo ngày lịch) để khỏi phụ thuộc múi giờ.
 """
 
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import PLATFORM_ADMIN, USER, Principal, utcnow
 from app.config import get_settings
-from app.models import Conversation, Message
+from app.models import UsageEvent
 
 
 def daily_limit(principal: Principal) -> int | None:
@@ -28,15 +29,24 @@ def daily_limit(principal: Principal) -> int | None:
 
 async def daily_used(session: AsyncSession, principal: Principal) -> int:
     """Số câu người này đã hỏi trong 24 giờ qua (session phải gắn phạm vi của người đó)."""
-    since = utcnow() - timedelta(hours=24)
     count = await session.scalar(
         select(func.count())
-        .select_from(Message)
-        .join(Conversation, Conversation.id == Message.conversation_id)
-        .where(
-            Conversation.user_id == principal.user.id,
-            Message.role == "user",
-            Message.created_at >= since,
-        )
+        .select_from(UsageEvent)
+        .where(UsageEvent.user_id == principal.user.id, UsageEvent.created_at >= _since())
     )
     return count or 0
+
+
+def _since():
+    return utcnow() - timedelta(hours=24)
+
+
+async def record(session: AsyncSession, principal: Principal) -> None:
+    """Ghi một lần hỏi (commit cùng câu hỏi). Xóa luôn dòng cũ hơn 24 giờ của người này, vì
+    không còn được tính nữa, để bảng không lớn dần."""
+    await session.execute(
+        delete(UsageEvent).where(
+            UsageEvent.user_id == principal.user.id, UsageEvent.created_at < _since()
+        )
+    )
+    session.add(UsageEvent(user_id=principal.user.id))

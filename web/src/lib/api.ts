@@ -219,12 +219,15 @@ function withCsrf(init: RequestInit = {}): RequestInit {
   return { ...init, headers }
 }
 
-/** Phiên hết hạn hoặc bị thu hồi (401): báo cho lib/auth.tsx tải lại thông tin đăng nhập. */
+/**
+ * Phiên hết hạn, bị thu hồi (401), hoặc mã chống CSRF không khớp vì tab khác đã đổi tài khoản
+ * (403): báo cho lib/auth.ts đọc lại thông tin đăng nhập.
+ */
 export const SESSION_EXPIRED_EVENT = 'llm-gateway:session-expired'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(path, withCsrf(init))
-  if (resp.status === 401 && !path.startsWith('/api/auth/')) {
+  if ((resp.status === 401 || resp.status === 403) && !path.startsWith('/api/auth/')) {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
   }
   if (!resp.ok) throw new ApiError(resp.status, await errorMessage(resp))
@@ -347,7 +350,9 @@ export async function* streamMessage(
     `/api/conversations/${conversationId}/messages`,
     withCsrf({ method: 'POST', signal, ...json(body) }),
   )
-  if (resp.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  if (resp.status === 401 || resp.status === 403) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  }
   if (!resp.ok || !resp.body) throw new ApiError(resp.status, await errorMessage(resp))
 
   const events = resp.body

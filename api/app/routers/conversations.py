@@ -243,30 +243,31 @@ async def save_answer(
 ) -> None:
     async with SessionLocal() as session:
         set_scope(session, principal.scope)
-        session.add(
-            Message(
-                id=message_id,
-                conversation_id=conversation_id,
-                role="assistant",
-                content="".join(state.parts),
-                mode=body.mode,
-                model=state.usage.get("model", body.model),
-                thinking_level=state.usage.get("thinking_level", body.thinking_level),
-                source=state.sources.get("source"),
-                files=state.sources.get("files", []),
-                links=state.sources.get("links", []),
-                search_suggestions=state.sources.get("search_suggestions"),
-                input_tokens=state.usage.get("input"),
-                output_tokens=state.usage.get("output"),
-                thought_tokens=state.usage.get("thought"),
-                latency_ms=state.latency_ms,
-                status=state.status,
-                error=state.error,
-            )
+        message = Message(
+            id=message_id,
+            conversation_id=conversation_id,
+            role="assistant",
+            content="".join(state.parts),
+            mode=body.mode,
+            model=state.usage.get("model", body.model),
+            thinking_level=state.usage.get("thinking_level", body.thinking_level),
+            source=state.sources.get("source"),
+            files=state.sources.get("files", []),
+            links=state.sources.get("links", []),
+            search_suggestions=state.sources.get("search_suggestions"),
+            input_tokens=state.usage.get("input"),
+            output_tokens=state.usage.get("output"),
+            thought_tokens=state.usage.get("thought"),
+            latency_ms=state.latency_ms,
+            status=state.status,
+            error=state.error,
         )
+        # Hội thoại bị xóa trong lúc đang trả lời: không còn chỗ lưu (khóa ngoại sẽ báo lỗi)
         conv = await session.get(Conversation, conversation_id)
-        if conv is not None:
-            conv.updated_at = datetime.now(UTC)
+        if conv is None:
+            return
+        conv.updated_at = datetime.now(UTC)
+        session.add(message)
         await session.commit()
 
 
@@ -341,6 +342,8 @@ async def send_message(
         user_msg, history = await prepare_turn(
             session, conversation_id, body, settings.history_turns
         )
+        # Tính vào giới hạn số câu, kể cả khi bấm Tạo lại (cũng tốn một lượt gọi Gemini)
+        await usage.record(session, principal)
         # Chỉ kho đang bật của workspace người hỏi: cửa hàng khác không bao giờ được tìm tới
         stores = await enabled_store_names(session, principal.workspace_id)
         await session.commit()

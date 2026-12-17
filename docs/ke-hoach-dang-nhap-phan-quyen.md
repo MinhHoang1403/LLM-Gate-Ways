@@ -197,7 +197,7 @@ Không ghi mật khẩu hay mã phiên.
 
 Mọi cửa hàng dùng chung một API key, nên một cửa hàng (hay người đăng ký tự do) hỏi dồn dập sẽ làm cả hệ thống bị 429.
 
-- **Phần này:** giới hạn số câu trong 24 giờ theo vai (thường 30, thành viên workspace 300, admin chính không giới hạn), chỉnh bằng `DAILY_MESSAGES_USER`, `DAILY_MESSAGES_MEMBER` trong `.env`. Đếm từ bảng `messages`, không cần bảng mới.
+- **Phần này:** giới hạn số câu trong 24 giờ theo vai (thường 30, thành viên workspace 300, admin chính không giới hạn), chỉnh bằng `DAILY_MESSAGES_USER`, `DAILY_MESSAGES_MEMBER` trong `.env`. Mỗi lần gửi câu hỏi (kể cả Tạo lại) ghi một dòng vào bảng `usage_events` (có RLS theo người dùng). Ban đầu đếm từ bảng `messages`, nhưng xóa hội thoại (xóa luôn tin nhắn) hay bấm Tạo lại (không lưu câu hỏi mới) là lách được; đã sửa 17/12/2026 (migration `c3a8e1f4b2d7`).
 - Thêm công tắc `allow_registration` để tắt đăng ký tự do khi cần.
 - **Phần 4:** hạn mức theo workspace, trần chi tiêu, và gói trả phí.
 
@@ -249,7 +249,7 @@ Màn chat hiện lời chào và hai nút Đăng nhập / Đăng ký thay cho ô
 
 | Khối | Thay đổi |
 |---|---|
-| db | Bảng mới `users`, `sessions`, `workspaces`, `audit_logs`; cột `workspace_id` ở `stores`, `documents`, `conversations`; `user_id` ở `conversations`; tài khoản Postgres `llm_app` và chính sách RLS (migration) |
+| db | Bảng mới `users`, `sessions`, `workspaces`, `audit_logs`, `usage_events`; cột `workspace_id` ở `stores`, `documents`, `conversations`; `user_id` ở `conversations`; tài khoản Postgres `llm_app` và chính sách RLS (migration) |
 | api | `auth` (đăng ký, đăng nhập, đăng xuất, `me`, đổi mật khẩu), `admin/users`, `admin/workspaces`, `admin/audit`; hàm dùng chung xác định người dùng hiện tại; sửa mọi route cũ theo bảng quyền; lệnh `app.cli`; chống CSRF; giới hạn số câu theo vai |
 | core | Không đổi (đã nhận danh sách kho theo từng câu hỏi) |
 | web | Nút và hộp thoại đăng nhập/đăng ký, menu người dùng, màn chưa đăng nhập, trang Quản trị, ô chọn workspace cho admin chính, trang Tài liệu theo workspace |
@@ -284,6 +284,7 @@ Khác bản thiết kế:
 
 - Giới hạn số câu để trong `.env` thay vì `core/config.toml`: api đếm và chặn, core không biết người dùng.
 - `messages` không thêm cột `workspace_id`; RLS lọc qua hội thoại (mục 3, lớp 3).
+- Thêm bảng `usage_events` để đếm số câu (mục 7), không đếm từ `messages`.
 - Danh sách tài khoản là danh sách dòng, không phải bảng.
 - Tài khoản mang mật khẩu tạm chỉ thấy hộp thoại đổi mật khẩu (api trả 403 mọi route khác tới khi đổi).
 

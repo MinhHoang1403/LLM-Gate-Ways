@@ -130,7 +130,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ✅ | Kết quả: tài liệu 96%, hỏi tiếp 100%, ngoài tài liệu 100%, bị chặn 100% (đều đạt ngưỡng). Không cần chỉnh prompt hay tài liệu |
 | – | Sau MVP: báo lỗi Gemini theo nguyên nhân, nhiều kho tài liệu, rà soát toàn hệ thống | ✅ | core 28 test, api 24 test; tsc, eslint, clippy, ruff sạch; thử thật trên trình duyệt. Chi tiết ở Nhật ký |
 | – | Quản lý kho trên giao diện (phần 1 của hướng nhúng vào website) | ✅ | core 27 test, api 29 test; thử thật: tạo kho, nạp, hỏi, tắt, đổi tên, xóa. Phần 2–4 (đăng nhập, widget, máy chủ) chưa làm |
-| – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 60 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
+| – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 64 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -217,3 +217,12 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - web: khối tài khoản cuối thanh bên, hộp thoại Đăng nhập/Đăng ký (tự đăng nhập sau đăng ký), màn hình khách, hộp thoại bắt buộc đổi mật khẩu tạm, trang `/quan-tri` (tài khoản, cửa hàng, kho chưa gán, nhật ký), chọn workspace cho admin chính, Tài liệu theo cửa hàng.
   - Lỗi tìm và sửa khi thử trên trình duyệt: (1) gửi form lỗi không đưa con trỏ vào ô sai: tìm `aria-invalid` ngay trong lúc xử lý sự kiện, khi React chưa vẽ lại; nay tìm trong `requestAnimationFrame`. (2) Tài khoản mật khẩu tạm: thanh bên báo "Không tải được danh sách" sau hộp thoại vì api trả 403; nay chỉ dựng hộp thoại. (3) Tài khoản chưa thuộc cửa hàng bị ghi đè lựa chọn chế độ đã lưu sang Chat tự do; nay chỉ đổi giá trị đang dùng (`setDocsAvailable`), không ghi đè. (4) Thanh tab trang Quản trị: hiện thanh cuộn dọc (`overflow-x-auto` kéo theo trục dọc, tab cao hơn khung 1px) và trên điện thoại tab đang chọn bị che; nay lưới 2 cột trên màn hẹp. (5) Gợi ý tên đăng nhập ở form tạo tài khoản thiếu "gạch ngang"; gom quy tắc vào `lib/auth.ts`. (6) Số câu đã hỏi không cập nhật sau mỗi câu trả lời; nay làm mới `ME_KEY`.
   - Tài khoản đang có: `admin` (admin chính), `nv_may`, `eval_bot` (nhân viên Thời Trang Mây). Tài khoản và cửa hàng thử đã xóa sau khi thử.
+- **17/12/2026** · Rà soát toàn hệ thống lần hai (đọc lại mã api, core, web; hợp đồng giữa các khối; log; eval 2 câu đúng; thử thật trên Postgres và trình duyệt). Lỗi tìm thấy và đã sửa, mỗi lỗi có test tái hiện (bỏ bản sửa thì test báo lỗi):
+  - Giới hạn số câu lách được: đếm từ `messages`, nên xóa hội thoại thì về 0, bấm Tạo lại không tính. Nay bảng `usage_events` (migration `c3a8e1f4b2d7`, RLS theo người dùng, chép sẵn câu hỏi 24 giờ qua), mỗi lần gửi kể cả Tạo lại ghi một dòng, dòng quá 24 giờ tự xóa. Thử thật: gửi + Tạo lại = 2, xóa hội thoại vẫn 2; `llm_app` không phạm vi thấy 0 dòng.
+  - Kho bị xóa thẳng trên AI Studio vẫn nằm trong bảng: đọc tài liệu của kho đó trả 404 làm hỏng cả lần đồng bộ lúc khởi động, và chế độ Tài liệu vẫn gửi tên kho cho Gemini. Nay đồng bộ bỏ kho (cùng tài liệu) không còn trên Google.
+  - Xóa tài liệu đã mất trên Google báo lỗi 502 mãi, không bỏ được dòng; nay 404 coi như đã xóa (giống xóa kho).
+  - Xóa hội thoại trong lúc đang trả lời: lưu câu trả lời lỗi khóa ngoại; nay bỏ qua.
+  - Admin chính đổi mật khẩu: kết quả trả về mất workspace đang chọn (phiên vẫn giữ); nay trả đúng.
+  - Web: hai tab cùng trình duyệt, tab kia đăng nhập tài khoản khác thì tab này vẫn hiện người cũ nhưng nạp dữ liệu người mới. Nay đọc lại `/me` mỗi lần quay lại tab và khi gặp 401/403, người hay cửa hàng đổi thì tải lại trang (thử thật: gửi câu hỏi ở tab cũ → tải lại thành tài khoản mới, không tạo hội thoại nhầm).
+  - Dọn: bộ đệm pytest, ruff, `__pycache__`, `eval/results.csv`. `core/target` vẫn chưa xóa được (rust-analyzer của trình soạn thảo giữ file). Image `fallback` gắn cho bản đã kiểm này.
+

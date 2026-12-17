@@ -18,7 +18,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Response, UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import ScopedSessionDep, WorkspaceUser, audit
@@ -138,14 +138,22 @@ async def sync_with_store() -> None:
     - kho có trên Google mà bảng chưa có: thêm vào mục "Chưa gán" (workspace_id NULL), chỉ admin
       chính thấy và gán. KHÔNG tự đưa vào workspace nào, để kho của cửa hàng này không lọt sang
       cửa hàng khác (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3, lớp 4);
+    - kho có trong bảng mà Google không còn (xóa trên AI Studio): bỏ khỏi bảng cùng tài liệu.
+      Để lại thì chế độ Tài liệu vẫn gửi tên kho đó cho Gemini (lỗi), và đọc danh sách tài liệu
+      của kho đó trả 404 làm hỏng cả lần đồng bộ;
     - thêm tài liệu có trên kho mà bảng chưa có, cùng workspace với kho;
     - bỏ tài liệu đã sẵn sàng mà không còn trên kho nào (xóa thẳng trên Google);
     - ghi kho cho tài liệu cũ chưa có (trước khi có nhiều kho);
     - đánh dấu failed các tài liệu kẹt ở processing do api khởi động lại giữa chừng.
     Đọc Google lỗi thì báo lỗi và không đổi gì (không xóa nhầm)."""
     project_stores = await file_search.list_project_stores()
+    on_google = {name for name, _ in project_stores}
     async with OwnerSession() as session:
         known_stores = {s.name: s for s in (await session.scalars(select(Store))).all()}
+        for name in set(known_stores) - on_google:
+            logger.info("bỏ kho không còn trên Google: %s", known_stores[name].display_name)
+            await session.execute(delete(Document).where(Document.store == name))
+            await session.delete(known_stores.pop(name))
         for name, display_name in project_stores:
             if name not in known_stores:
                 logger.info("kho chưa gán workspace: %s", display_name)

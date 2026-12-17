@@ -6,7 +6,7 @@
  *   của tài khoản trước trong bộ nhớ đệm (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3, lớp 5).
  * - `setAuthDialog`: mở hộp thoại Đăng nhập / Đăng ký từ bất kỳ đâu (thanh bên, màn hình chào).
  */
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, SESSION_EXPIRED_EVENT, setCsrfToken, type Me, type Role } from '@/lib/api'
@@ -22,20 +22,33 @@ export function useMe() {
       return me
     },
     staleTime: 60_000,
+    // Quay lại tab thì luôn đọc lại: tab khác có thể đã đăng xuất hay đăng nhập tài khoản khác
+    refetchOnWindowFocus: 'always',
   })
 }
 
-/** Phiên hết hạn hoặc bị admin thu hồi giữa chừng: đọc lại /me; thành khách thì tải lại trang. */
+/**
+ * Tải lại trang khi người đăng nhập hoặc cửa hàng của phiên đổi mà trang này không tự làm:
+ * phiên hết hạn, admin thu hồi, hay tab khác cùng trình duyệt đăng nhập tài khoản khác (cookie
+ * dùng chung). Không tải lại thì trang hiện tên người cũ nhưng nạp dữ liệu của người mới.
+ * Yêu cầu bị 401/403 (lib/api.ts) thì đọc lại /me ngay để phát hiện sớm.
+ */
 export function useSessionWatcher(me: Me | undefined) {
   const queryClient = useQueryClient()
+  const identity = useRef<string | null>(null)
+
   useEffect(() => {
-    const onExpired = async () => {
-      const fresh = await queryClient.fetchQuery({ queryKey: ME_KEY, queryFn: api.me })
-      if (me?.user && !fresh.user) reloadApp('/')
-    }
+    if (!me) return
+    const current = `${me.user?.id ?? ''}|${me.workspace?.id ?? ''}`
+    if (identity.current === null) identity.current = current
+    else if (identity.current !== current) reloadApp(me.user ? undefined : '/')
+  }, [me])
+
+  useEffect(() => {
+    const onExpired = () => queryClient.invalidateQueries({ queryKey: ME_KEY })
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
-  }, [me, queryClient])
+  }, [queryClient])
 }
 
 export function reloadApp(path?: string) {

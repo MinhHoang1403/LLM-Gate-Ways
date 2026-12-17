@@ -81,7 +81,7 @@ Sau đó đăng nhập ở cuối thanh bên, vào **Quản trị hệ thống**
 | Admin chính | Tạo, đổi tên, tạm dừng, xóa cửa hàng; mọi tài khoản; cấp và thu quyền admin cửa hàng; gán kho chưa gán; chọn cửa hàng đang làm việc ở menu tài khoản |
 | Admin cửa hàng | Tạo tài khoản nhân viên (mật khẩu tạm, người đó phải đổi ở lần đăng nhập đầu), đặt lại mật khẩu, khóa, đưa ra khỏi cửa hàng; xóa cả kho |
 | Nhân viên | Hỏi tài liệu của cửa hàng mình; tạo kho, nạp và xóa tài liệu |
-| Tài khoản thường (tự đăng ký) | Chỉ Chat tự do, 30 câu mỗi 24 giờ |
+| Tài khoản thường (tự đăng ký) | Chỉ Chat tự do, 30 câu mỗi 24 giờ (nhân viên 300; mỗi lần gửi hay bấm Tạo lại tính một câu, xóa hội thoại không trả lại lượt) |
 
 Đăng nhập sai 10 lần liền thì tài khoản bị khóa 15 phút.
 

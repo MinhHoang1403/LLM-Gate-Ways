@@ -203,3 +203,29 @@ async def test_platform_admin_chooses_workspace(monkeypatch):
         me = (await c.put("/api/auth/workspace", json={"workspace_id": str(ws)})).json()
         assert me["workspace"]["name"] == "Cửa hàng B"
         assert (await c.get("/api/stores")).status_code == 200
+        # Đổi mật khẩu cấp phiên mới nhưng vẫn ở workspace đang chọn (kết quả trả về cũng vậy)
+        body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+        me = (await c.post("/api/auth/password", json=body)).json()
+        assert me["workspace"]["name"] == "Cửa hàng B"
+
+
+async def test_daily_limit_not_reset_by_delete_or_regenerate(anon, monkeypatch):
+    """Lỗi cũ: số câu đếm từ bảng messages, nên xóa hội thoại thì về 0 và Tạo lại không tính."""
+    monkeypatch.setattr(get_settings(), "daily_messages_user", 2)
+    monkeypatch.setattr(core_client, "stream_answer", fake_core(DOCS_ANSWER))
+    me = (await register(anon)).json()
+    anon.headers["X-CSRF-Token"] = me["csrf_token"]
+    cid = (await anon.post("/api/conversations", json={})).json()["id"]
+    url = f"/api/conversations/{cid}/messages"
+    assert (await anon.post(url, json={"message": "Chào", "mode": "chat"})).status_code == 200
+    # Tạo lại cũng tốn một lượt gọi Gemini nên phải tính
+    body = {"message": "Chào", "mode": "chat", "regenerate": True}
+    assert (await anon.post(url, json=body)).status_code == 200
+    assert (await anon.get("/api/auth/me")).json()["daily_used"] == 2
+    # Xóa hội thoại không trả lại lượt đã dùng
+    assert (await anon.delete(f"/api/conversations/{cid}")).status_code == 204
+    cid = (await anon.post("/api/conversations", json={})).json()["id"]
+    resp = await anon.post(
+        f"/api/conversations/{cid}/messages", json={"message": "Lại", "mode": "chat"}
+    )
+    assert resp.status_code == 429

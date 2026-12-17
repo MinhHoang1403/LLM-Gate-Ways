@@ -2,7 +2,7 @@
 
 Việc của file này: định nghĩa bảng conversations, messages, stores, documents
 (docs/ke-hoach-llm-gateway.md mục 8.4) và users, sessions, workspaces, audit_logs
-(docs/ke-hoach-dang-nhap-phan-quyen.md). Đổi bảng thì tạo migration bằng Alembic
+(docs/ke-hoach-dang-nhap-phan-quyen.md), usage_events. Đổi bảng thì tạo migration bằng Alembic
 (thư mục alembic/versions/).
 
 Tách dữ liệu giữa các cửa hàng: stores, documents có `workspace_id`; conversations có
@@ -118,6 +118,21 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(50))
     target: Mapped[str | None] = mapped_column(String(300))
     detail: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict)
+
+
+class UsageEvent(Base):
+    """Một lần gửi câu hỏi (kể cả Tạo lại), để giới hạn số câu trong 24 giờ.
+
+    Tách khỏi bảng messages vì xóa hội thoại thì xóa luôn tin nhắn, và Tạo lại không lưu câu hỏi
+    mới: đếm từ messages thì xóa hội thoại hay bấm Tạo lại là lách được giới hạn.
+    """
+
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_events_user_created", "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Conversation(Base):

@@ -94,9 +94,11 @@ async def build_me(principal: Principal | None) -> MeOut:
 
 
 async def principal_after_login(db, user: User, row: UserSession) -> Principal:
-    """Principal của phiên vừa tạo (để trả /me ngay sau đăng nhập, đăng ký)."""
+    """Principal của phiên vừa tạo (để trả /me ngay sau đăng nhập, đăng ký, đổi mật khẩu).
+    Admin chính làm việc ở workspace đã chọn trong phiên (giữ lại khi đổi mật khẩu)."""
     role = role_of(user)
-    workspace = await db.get(Workspace, user.workspace_id) if user.workspace_id else None
+    workspace_id = row.active_workspace_id if role == PLATFORM_ADMIN else user.workspace_id
+    workspace = await db.get(Workspace, workspace_id) if workspace_id else None
     suspended = workspace is not None and not workspace.is_active and role != PLATFORM_ADMIN
     return Principal(user, row, role, None if suspended else workspace, suspended)
 

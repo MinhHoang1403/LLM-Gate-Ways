@@ -73,8 +73,8 @@ async def delete_store(name: str) -> None:
 
 
 async def list_project_stores() -> list[tuple[str, str]]:
-    """Mọi kho có trên Google của API key này: (tên, tên hiển thị).
-    Dùng một lần khi bảng stores còn trống, để nhận các kho đã tạo trước đây."""
+    """Mọi kho có trên Google của API key này: (tên, tên hiển thị). Dùng khi khởi động để đồng bộ
+    bảng stores (routers/documents.py, sync_with_store)."""
     pager = await _client().aio.file_search_stores.list()
     return [(s.name or "", s.display_name or s.name or "") async for s in pager if s.name]
 
@@ -136,7 +136,12 @@ async def _list_store(client, store: str) -> list[StoreDocument]:
 
 
 async def delete(document_name: str) -> None:
-    """Xóa tài liệu khỏi store; force=True xóa luôn các đoạn đã tạo."""
-    await _client().aio.file_search_stores.documents.delete(
-        name=document_name, config={"force": True}
-    )
+    """Xóa tài liệu khỏi store; force=True xóa luôn các đoạn đã tạo. Tài liệu (hoặc cả kho) không
+    còn trên Google (404) thì coi như đã xóa, để người dùng vẫn bỏ được dòng trên giao diện."""
+    try:
+        await _client().aio.file_search_stores.documents.delete(
+            name=document_name, config={"force": True}
+        )
+    except genai_errors.APIError as e:
+        if e.code != 404:
+            raise
