@@ -8,7 +8,8 @@ https://aistudio.google.com/docs/file-search
 Tên hàm, tham số đã kiểm bằng lời gọi thật với google-genai 3.10 (CLAUDE.md, điểm 6.6):
 - `upload_to_file_search_store(file=..., file_search_store_name=...,
   config={display_name, mime_type, custom_metadata})` giữ được tên file
-  (cách `files.upload` + `import_file` làm mất tên);
+  (cách `files.upload` + `import_file` làm mất tên); đường này chỉ nhận một số kiểu tệp, nên
+  Word, Excel, CSV được đổi sang Markdown trước (services/convert.py);
 - `documents.list(parent=store)`, `documents.delete(name=..., config={"force": True})`;
 - `file_search_stores.create(config={"display_name": ...})`, `file_search_stores.list()`,
   `file_search_stores.delete(name=..., config={"force": True})` (xóa cả tài liệu bên trong);
@@ -17,20 +18,17 @@ Tên hàm, tham số đã kiểm bằng lời gọi thật với google-genai 3.
 
 import asyncio
 import io
-import mimetypes
 from dataclasses import dataclass
 
 from google import genai
 from google.genai import errors as genai_errors
 
 from app.config import get_settings
+from app.services import convert
 
 # Chờ Google chia đoạn, tạo embedding: hỏi lại trạng thái mỗi 3 giây, tối đa 10 phút.
 POLL_SECONDS = 3
 MAX_WAIT_SECONDS = 600
-
-# Đuôi file mà mimetypes của Windows/Linux có thể không biết.
-EXTRA_MIME = {".md": "text/markdown", ".csv": "text/csv", ".json": "application/json"}
 
 
 class FileSearchError(Exception):
@@ -79,21 +77,20 @@ async def list_project_stores() -> list[tuple[str, str]]:
     return [(s.name or "", s.display_name or s.name or "") async for s in pager if s.name]
 
 
-def guess_mime(filename: str) -> str:
-    for ext, mime in EXTRA_MIME.items():
-        if filename.lower().endswith(ext):
-            return mime
-    return mimetypes.guess_type(filename)[0] or "application/octet-stream"
-
-
 async def upload(content: bytes, filename: str, topic: str | None, store: str) -> str:
     """Tải file lên kho `store`, chờ xử lý xong, trả tên tài liệu trên Google."""
-    config: dict = {"display_name": filename, "mime_type": guess_mime(filename)}
+    try:
+        data, mime = convert.prepare(content, filename)
+    except convert.ConvertError as exc:
+        raise FileSearchError(str(exc)) from exc
+    # Tên hiển thị giữ tên tệp gốc (kể cả .docx, .xlsx đã đổi sang Markdown): Gemini trích nguồn
+    # bằng tên này
+    config: dict = {"display_name": filename, "mime_type": mime}
     if topic:
         config["custom_metadata"] = [{"key": "topic", "string_value": topic}]
     client = _client().aio
     op = await client.file_search_stores.upload_to_file_search_store(
-        file=io.BytesIO(content), file_search_store_name=store, config=config
+        file=io.BytesIO(data), file_search_store_name=store, config=config
     )
     waited = 0
     while not op.done:

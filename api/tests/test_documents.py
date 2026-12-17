@@ -156,11 +156,6 @@ def test_store_of_document_name():
     assert file_search.store_of("fileSearchStores/a/documents/d1") == "fileSearchStores/a"
 
 
-def test_guess_mime():
-    assert file_search.guess_mime("a.MD") == "text/markdown"
-    assert file_search.guess_mime("a.pdf") == "application/pdf"
-
-
 async def test_sync_drops_stores_deleted_on_google(client, monkeypatch):
     """Lỗi cũ: kho xóa trên AI Studio vẫn nằm trong bảng; đọc tài liệu của nó trả 404 làm hỏng
     cả lần đồng bộ, và chế độ Tài liệu vẫn gửi tên kho đó cho Gemini."""

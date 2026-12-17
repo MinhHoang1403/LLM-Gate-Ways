@@ -90,7 +90,12 @@ docker compose logs -f api core   # xem log
 docker compose down               # dừng (dữ liệu vẫn giữ trong volume db-data)
 ```
 
-Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, tạo kho nếu chưa có, rồi kéo thả tệp (PDF, Word, Markdown, TXT, CSV, JSON…, tối đa 100 MB), có thể ghi chủ đề; có từ hai kho thì chọn kho trước khi thả tệp. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được. Thư mục `tai-lieu-shop/` có 6 tài liệu giả lập của shop "Thời Trang Mây" để thử.
+Nạp tài liệu: vào mục **Tài liệu** ở thanh bên, tạo kho nếu chưa có, rồi kéo thả tệp (PDF, Word .docx, Excel .xlsx, CSV, Markdown, TXT, HTML, JSON; tối đa 100 MB), có thể ghi chủ đề; có từ hai kho thì chọn kho trước khi thả tệp. Word, Excel, CSV được api đổi sang chữ trước khi nạp (Google không nhận thẳng các định dạng này), tên tệp giữ nguyên. Tệp chuyển sang "Sẵn sàng" thì chế độ Tài liệu dùng được.
+
+Tài liệu giả lập để thử:
+
+- `tai-lieu-shop/`: 6 tài liệu Markdown của shop thời trang "Thời Trang Mây".
+- `tai-lieu-dien-may/`: 13 tài liệu (Word, PDF, Excel, CSV) của cửa hàng điện máy "Điện Máy Ánh Sao", chia 3 thư mục ứng với 3 kho (sản phẩm điện tử, gia dụng, chính sách). `CAU-HOI-THU.md` có 38 câu hỏi kèm đáp án và file nguồn. Sinh lại bằng `uv run tao_tai_lieu.py` trong thư mục đó.
 
 ## 4. Phát triển
 

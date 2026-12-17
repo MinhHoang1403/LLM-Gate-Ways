@@ -25,7 +25,7 @@ from app.auth import ScopedSessionDep, WorkspaceUser, audit
 from app.db import OwnerSession
 from app.models import Document, Store
 from app.schemas import DocumentOut
-from app.services import file_search
+from app.services import convert, file_search
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,12 @@ async def upload_document(
     topic: Annotated[str | None, Form()] = None,
     store: Annotated[str | None, Form()] = None,
 ):
+    filename = file.filename or "tai-lieu"
+    # Báo ngay định dạng chưa hỗ trợ, thay vì nạp nền xong mới báo lỗi
+    if not convert.is_supported(filename):
+        raise HTTPException(
+            status_code=400, detail=f"Chưa hỗ trợ định dạng này. Dùng: {convert.SUPPORTED_HINT}."
+        )
     target = await resolve_store(session, principal.workspace_id, store)
     content = await file.read()
     if not content:
@@ -76,7 +82,7 @@ async def upload_document(
     if len(content) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="File lớn hơn 100 MB.")
     doc = Document(
-        display_name=file.filename or "tai-lieu",
+        display_name=filename,
         topic=(topic or "").strip() or None,
         store=target,
         workspace_id=principal.workspace_id,

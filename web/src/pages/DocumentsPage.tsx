@@ -152,7 +152,7 @@ function UploadZone({ stores }: { stores: StoreItem[] }) {
         <FileUp className="size-6 text-primary" aria-hidden />
         <div className="flex flex-col gap-1">
           <p className="font-medium">Kéo thả tệp vào đây</p>
-          <p className="text-sm text-muted-foreground">PDF, Word, Markdown, TXT, CSV, JSON… tối đa 100 MB mỗi tệp</p>
+          <p className="text-sm text-muted-foreground">PDF, Word, Excel, CSV, Markdown, TXT… tối đa 100 MB mỗi tệp</p>
         </div>
         <Button variant="outline" onClick={() => inputRef.current?.click()} disabled={upload.isPending}>
           {upload.isPending && <Loader2 className="animate-spin" aria-hidden />}

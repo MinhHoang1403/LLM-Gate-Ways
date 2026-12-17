@@ -58,7 +58,8 @@ core/                        Rust: src/, config.toml, prompts/, tests/fixtures/,
 api/                         FastAPI: app/ (routers/, services/), alembic/, tests/, pyproject.toml, Dockerfile
 web/                         React: src/ (tạo ở bước 3 bằng Vite), Caddyfile, Dockerfile
 eval/                        Python: questions.csv, prompts/judge.md, run_eval.py
-tai-lieu-shop/               Tài liệu mẫu để thử chế độ Tài liệu
+tai-lieu-shop/               Tài liệu mẫu để thử chế độ Tài liệu (Thời Trang Mây, Markdown)
+tai-lieu-dien-may/           Tài liệu mẫu nhiều định dạng (Điện Máy Ánh Sao, 3 kho), CAU-HOI-THU.md, script sinh
 docs/                        Kế hoạch
 ```
 
@@ -130,7 +131,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | 5 | `run_eval.py`, chạy bộ câu hỏi, chỉnh prompt/tài liệu, `README.md`, dọn image | ✅ | Kết quả: tài liệu 96%, hỏi tiếp 100%, ngoài tài liệu 100%, bị chặn 100% (đều đạt ngưỡng). Không cần chỉnh prompt hay tài liệu |
 | – | Sau MVP: báo lỗi Gemini theo nguyên nhân, nhiều kho tài liệu, rà soát toàn hệ thống | ✅ | core 28 test, api 24 test; tsc, eslint, clippy, ruff sạch; thử thật trên trình duyệt. Chi tiết ở Nhật ký |
 | – | Quản lý kho trên giao diện (phần 1 của hướng nhúng vào website) | ✅ | core 27 test, api 29 test; thử thật: tạo kho, nạp, hỏi, tắt, đổi tên, xóa. Phần 2–4 (đăng nhập, widget, máy chủ) chưa làm |
-| – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 64 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
+| – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 70 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -226,4 +227,9 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Web: hai tab cùng trình duyệt, tab kia đăng nhập tài khoản khác thì tab này vẫn hiện người cũ nhưng nạp dữ liệu người mới. Nay đọc lại `/me` mỗi lần quay lại tab và khi gặp 401/403, người hay cửa hàng đổi thì tải lại trang (thử thật: gửi câu hỏi ở tab cũ → tải lại thành tài khoản mới, không tạo hội thoại nhầm).
   - Dọn: bộ đệm pytest, ruff, `__pycache__`, `eval/results.csv`. `core/target` vẫn chưa xóa được (rust-analyzer của trình soạn thảo giữ file). Image `fallback` gắn cho bản đã kiểm này.
 - **17/12/2026** · Theo yêu cầu chủ dự án: hạ độ dài mật khẩu tối thiểu xuống 11 (`PASSWORD_MIN_LENGTH=11` trong `.env`, áp dụng cho mọi tài khoản; mặc định trong code vẫn 15, thêm dòng mẫu vào `.env.example`). Xóa admin chính `admin` (hội thoại của nó chuyển sang chưa có chủ trước khi xóa), tạo admin chính mới `admin14` bằng `app.cli tao-admin-chinh` (nhận lại 1 hội thoại cũ, ở cửa hàng Thời Trang Mây). Đã thử đăng nhập qua cổng 8080. Tài khoản hiện có: `admin14` (admin chính), `nv_may`, `eval_bot`.
+- **17/12/2026** · Bộ tài liệu thử cho cửa hàng "Cửa hàng thiết bị điện tử" (chủ dự án tạo cửa hàng, 2 tài khoản, 3 kho):
+  - `tai-lieu-dien-may/`: 13 tài liệu giả lập "Điện Máy Ánh Sao" (hãng, model, địa chỉ đều bịa để Gemini không trả lời bằng kiến thức sẵn có): 5 Word, 3 PDF, 4 Excel, 1 CSV; khoảng 130 sản phẩm, 20 trung tâm bảo hành, chính sách đổi trả, bảo hành, trả góp. `tao_tai_lieu.py` sinh lại (python-docx, openpyxl, reportlab qua `uv run`), cùng `CAU-HOI-THU.md` 38 câu kèm đáp án.
+  - Lỗi tìm thấy khi nạp: 10/13 tệp báo Lỗi. Nguyên nhân (gọi thật với kho thử tạm, đã xóa): `upload_to_file_search_store` chỉ nhận PDF, text, Markdown, HTML; từ chối CSV, JSON, Word, Excel (400 "MIME type must be in a valid type/subtype format"), dù trang Tài liệu ghi nhận Word. Ngoài ra image python-slim không có bảng kiểu tệp nên .docx/.xlsx còn bị gán `application/octet-stream`. Đường `files.upload` + `import_file` nhận Word, Excel nhưng mất tên tệp (thẻ nguồn hiện mã vô nghĩa).
+  - Sửa: `api/app/services/convert.py` đổi Word, Excel, CSV sang Markdown trước khi nạp (mỗi dòng bảng kèm tên cột, số tiền viết 22.990.000), giữ tên tệp gốc; định dạng chưa hỗ trợ báo 400 ngay khi tải lên. Thêm python-docx, openpyxl vào api; 6 test mới (api 70 test).
+  - Nạp đủ 13 tệp vào 3 kho (tất cả Sẵn sàng). Hỏi thật 19 câu (tắt Tìm web): 17 đúng, trích đúng file; 2 câu cần ghép hai tài liệu chỉ đúng một nửa (giới hạn tìm đoạn của File Search); câu ngoài tài liệu đều báo không có. Gemini có lúc đọc sai mã sản phẩm (ghi DT17 thay vì DT16) dù tên, thông số đúng.
 
