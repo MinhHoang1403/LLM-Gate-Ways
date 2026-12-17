@@ -19,7 +19,7 @@ Một **trang chat giống ChatGPT, Claude, Gemini**. Người dùng chọn mode
 
 Hệ thống khác dùng được bằng API hoặc nhúng trang chat bằng `<iframe>`.
 
-**Không có đăng nhập** (theo yêu cầu chủ dự án, để mở là test được ngay). Vì ai truy cập được cũng dùng được hạn mức Gemini, cổng của `web` chỉ mở trên máy mình (`127.0.0.1`), không mở ra mạng LAN hay Internet (mục 10.1).
+Bản MVP **không có đăng nhập**; sau MVP đã thêm đăng nhập, cửa hàng (workspace) và phân quyền, thiết kế ở `docs/ke-hoach-dang-nhap-phan-quyen.md`. Cổng của `web` vẫn chỉ mở trên máy mình (`127.0.0.1`), không mở ra mạng LAN hay Internet (mục 10.1), vì chưa có HTTPS.
 
 ### 1.2. Bốn khối
 
@@ -595,7 +595,7 @@ Mỗi bước là một nhánh `feature/...`, xong merge vào `main` và push (r
 
 | # | Kịch bản | Kết quả đúng |
 |---|---|---|
-| 1 | Mở http://localhost:8080 | Vào thẳng trang chat, không phải đăng nhập |
+| 1 | Mở http://localhost:8080 | Vào thẳng trang chat, không phải đăng nhập (bản MVP; nay phải đăng nhập, xem `docs/ke-hoach-dang-nhap-phan-quyen.md`) |
 | 2 | Chế độ Tài liệu: hỏi câu có trong tài liệu | Trả lời đúng + thẻ nguồn file |
 | 3 | Hỏi tiếp câu phụ thuộc câu trước | Hiểu đúng ngữ cảnh |
 | 4 | "Cái này bao nhiêu?" | Bot hỏi lại |
@@ -638,7 +638,7 @@ Token thật xem trong bảng `messages`.
 ## 13. Sau MVP
 
 1. Stream cả chế độ docs (nếu bước 0 xác nhận trích dẫn có trong stream)
-2. Đăng nhập, tài khoản người dùng, hội thoại riêng theo người; khóa API cho hệ thống khác
+2. ~~Đăng nhập, tài khoản người dùng, hội thoại riêng theo người~~ (đã làm 17/12/2026); khóa API cho hệ thống khác
 3. Nhiều doanh nghiệp: mỗi doanh nghiệp một store, một khóa, hạn mức riêng
 4. Rate limit, trần chi tiêu, làm sạch thông tin cá nhân, cache
 5. Provider OpenAI, Anthropic qua trait `ChatProvider`

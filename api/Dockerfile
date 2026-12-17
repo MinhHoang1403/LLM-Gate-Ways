@@ -27,4 +27,7 @@ COPY --from=builder --chown=app:app /app /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# chuan-bi-db: tạo/cập nhật tài khoản Postgres llm_app (không phải superuser) để RLS có tác dụng.
+# --proxy-headers: lấy IP thật của người dùng từ X-Forwarded-For do Caddy gửi (giới hạn theo IP).
+# Tin mọi nguồn vì cổng api chỉ mở trong mạng nội bộ Docker, chỉ Caddy gọi tới.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.cli chuan-bi-db && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]

@@ -117,6 +117,151 @@ class StoreUpdate(BaseModel):
     enabled: bool | None = None
 
 
+# --- Đăng nhập, tài khoản, workspace (docs/ke-hoach-dang-nhap-phan-quyen.md) ---
+
+Role = Literal["platform_admin", "workspace_admin", "member", "user"]
+# Tên đăng nhập: 3–32 ký tự a-z 0-9 . _ - (không phân biệt hoa thường, lưu chữ thường)
+USERNAME_PATTERN = r"^[A-Za-z0-9._-]{3,32}$"
+
+
+class RegisterIn(BaseModel):
+    username: str = Field(pattern=USERNAME_PATTERN)
+    display_name: str = Field(min_length=1, max_length=100)
+    # Độ dài kiểm ở app/passwords.py để báo lỗi tiếng Việt rõ ràng
+    password: str = Field(max_length=1000)
+    remember: bool = False
+
+
+class LoginIn(BaseModel):
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=1000)
+    remember: bool = False
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(max_length=1000)
+    new_password: str = Field(max_length=1000)
+
+
+class ActiveWorkspaceIn(BaseModel):
+    """Admin chính chọn workspace đang làm việc (None = không chọn)."""
+
+    workspace_id: uuid.UUID | None
+
+
+class WorkspaceRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+
+
+class MeUser(BaseModel):
+    id: uuid.UUID
+    username: str
+    display_name: str
+    role: Role
+    must_change_password: bool
+
+
+class MeOut(BaseModel):
+    """`user` None = chưa đăng nhập. `csrf_token` gửi lại qua header X-CSRF-Token."""
+
+    user: MeUser | None = None
+    workspace: WorkspaceRef | None = None
+    workspace_suspended: bool = False
+    csrf_token: str | None = None
+    allow_registration: bool = True
+    password_min_length: int = 15
+    # Câu đã hỏi hôm nay / giới hạn mỗi ngày (None = không giới hạn)
+    daily_used: int = 0
+    daily_limit: int | None = None
+
+
+class UserOut(BaseModel):
+    id: uuid.UUID
+    username: str
+    display_name: str
+    role: Role
+    workspace: WorkspaceRef | None
+    is_active: bool
+    must_change_password: bool
+    locked: bool
+    created_at: datetime
+    last_login_at: datetime | None
+
+
+class UserCreate(BaseModel):
+    """Admin tạo tài khoản nhân viên với mật khẩu tạm (phải đổi ở lần đăng nhập đầu)."""
+
+    username: str = Field(pattern=USERNAME_PATTERN)
+    display_name: str = Field(min_length=1, max_length=100)
+    password: str = Field(max_length=1000)
+    # Admin chính chọn workspace (None = tài khoản thường); admin workspace luôn là workspace mình
+    workspace_id: uuid.UUID | None = None
+
+
+class UserUpdate(BaseModel):
+    """Mỗi trường None = không đổi. `workspace_id` đổi workspace (chỉ admin chính),
+    `remove_from_workspace` đưa ra khỏi workspace, `workspace_role` cấp/bỏ quyền admin."""
+
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    is_active: bool | None = None
+    workspace_id: uuid.UUID | None = None
+    remove_from_workspace: bool = False
+    workspace_role: Literal["admin", "member"] | None = None
+
+
+class PasswordResetIn(BaseModel):
+    new_password: str = Field(max_length=1000)
+
+
+class WorkspaceOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    is_active: bool
+    member_count: int = 0
+    admin_count: int = 0
+    store_count: int = 0
+    document_count: int = 0
+    created_at: datetime
+
+
+class WorkspaceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class WorkspaceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    is_active: bool | None = None
+
+
+class UnassignedStoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    display_name: str
+    document_count: int = 0
+    created_at: datetime
+
+
+class StoreAssignIn(BaseModel):
+    workspace_id: uuid.UUID
+
+
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    created_at: datetime
+    actor_name: str
+    workspace_name: str | None
+    action: str
+    target: str | None
+    detail: dict
+
+
 class HealthOut(BaseModel):
     api: bool
     db: bool

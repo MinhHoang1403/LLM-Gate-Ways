@@ -5,7 +5,7 @@ Trang chat giống ChatGPT, Claude, Gemini. Người dùng chọn model và mứ
 - **Tài liệu:** Gemini tìm trong tài liệu lưu trên File Search của Google, trả lời kèm tên tệp làm nguồn. Không có trong tài liệu thì tìm web (nếu bật) hoặc báo "không có thông tin", không bịa.
 - **Chat tự do:** trò chuyện trực tiếp với Gemini, có thể bật tìm web.
 
-Không có đăng nhập, để mở là dùng được ngay. Vì vậy trang chỉ mở trên máy này (`127.0.0.1:8080`), người khác trong mạng không truy cập được.
+Có đăng nhập và nhiều cửa hàng (workspace): mỗi cửa hàng có kho tài liệu, nhân viên và hội thoại riêng, cửa hàng này không xem được dữ liệu của cửa hàng khác. Tài khoản tự đăng ký chỉ dùng Chat tự do. Chưa có HTTPS nên trang vẫn chỉ mở trên máy này (`127.0.0.1:8080`).
 
 | Khối | Công nghệ | Vai trò |
 |---|---|---|
@@ -14,7 +14,7 @@ Không có đăng nhập, để mở là dùng được ngay. Vì vậy trang ch
 | `core/` | Rust (axum, tokio, reqwest) | Lõi gọi Gemini: tài liệu → web/không có, stream, token; không lưu gì |
 | `db` | PostgreSQL 17 | Lưu dữ liệu (chỉ api được ghi) |
 
-Kế hoạch chi tiết: [docs/ke-hoach-llm-gateway.md](docs/ke-hoach-llm-gateway.md). Thiết kế giao diện: [web/DESIGN.md](web/DESIGN.md).
+Kế hoạch chi tiết: [docs/ke-hoach-llm-gateway.md](docs/ke-hoach-llm-gateway.md). Đăng nhập và phân quyền: [docs/ke-hoach-dang-nhap-phan-quyen.md](docs/ke-hoach-dang-nhap-phan-quyen.md). Thiết kế giao diện: [web/DESIGN.md](web/DESIGN.md).
 
 ## 1. Cần cài
 
@@ -32,11 +32,13 @@ Mở `.env` và điền:
 
 - `GEMINI_API_KEY`: API key của bạn.
 - `POSTGRES_PASSWORD`: một mật khẩu bất kỳ (chỉ dùng trong mạng nội bộ Docker).
+- `APP_DB_PASSWORD`: mật khẩu của tài khoản Postgres `llm_app` mà api dùng. Tài khoản này không vượt qua được RLS (Row-Level Security, Postgres tự lọc từng dòng theo cửa hàng), nên code có sơ suất thì dữ liệu cửa hàng khác vẫn không lộ. Sinh ngẫu nhiên: `python -c "import secrets; print(secrets.token_urlsafe(24))"`.
+
 Kho tài liệu (File Search store của Google) **không cần cấu hình**: vào trang **Tài liệu** trên giao diện, bấm **Tạo kho**, rồi nạp tệp vào kho đó. Tạo xong là hỏi được ngay, không phải sửa `.env` hay khởi động lại.
 
 - Chế độ Tài liệu tìm trong **tất cả** các kho đang bật cùng lúc (Gemini tự lấy đoạn liên quan ở kho nào cũng được).
 - Công tắc **Dùng khi trả lời** tạm tắt một kho mà không mất tài liệu; **Xóa kho** xóa vĩnh viễn kho và tài liệu bên trong trên Google.
-- Lần đầu chạy, api tự nhận các kho đã có trên Google của API key (ví dụ kho tạo từ trước bằng `FILE_SEARCH_STORES` ở bản cũ).
+- Kho có trên Google mà chưa thuộc cửa hàng nào (ví dụ tạo từ bên ngoài) vào mục **Kho chưa gán** của trang Quản trị; admin chính gán cho đúng cửa hàng.
 - Chưa có kho nào thì chế độ Chat tự do vẫn chạy; chế độ Tài liệu báo cần tạo kho.
 
 Những thứ hay chỉnh khác (không cần sửa code):
@@ -46,6 +48,7 @@ Những thứ hay chỉnh khác (không cần sửa code):
 | Danh sách model, mức suy luận, model mặc định, bật/tắt tìm web dự phòng, từ khóa cấm, câu thông báo | `core/config.toml` |
 | Hướng dẫn hệ thống (prompt) cho Tài liệu / Web / Chat | `core/prompts/*.md` |
 | Số lượt hỏi–đáp gửi kèm mỗi tin nhắn | `HISTORY_TURNS` trong `.env` |
+| Cho tự đăng ký, số câu mỗi 24 giờ theo vai | `ALLOW_REGISTRATION`, `DAILY_MESSAGES_USER`, `DAILY_MESSAGES_MEMBER` trong `.env` |
 
 Sửa `core/config.toml` hoặc prompt xong thì chạy lại `docker compose up --build -d core`. Sửa `.env` xong thì chạy `docker compose up -d core api`.
 
@@ -56,6 +59,31 @@ docker compose up --build -d
 ```
 
 Mở http://localhost:8080. Lần đầu build lõi Rust mất vài phút; các lần sau dùng cache.
+
+### Tài khoản
+
+Lần đầu, tạo **admin chính** (chỉ có một, quản lý mọi cửa hàng và tài khoản). Lệnh hỏi mật khẩu, tối thiểu 15 ký tự, nên dùng một cụm từ dễ nhớ:
+
+```powershell
+docker compose exec -it api python -m app.cli tao-admin-chinh
+```
+
+Quên mật khẩu (của admin chính hay bất kỳ tài khoản nào):
+
+```powershell
+docker compose exec -it api python -m app.cli dat-lai-mat-khau admin
+```
+
+Sau đó đăng nhập ở cuối thanh bên, vào **Quản trị hệ thống**:
+
+| Vai | Làm được |
+|---|---|
+| Admin chính | Tạo, đổi tên, tạm dừng, xóa cửa hàng; mọi tài khoản; cấp và thu quyền admin cửa hàng; gán kho chưa gán; chọn cửa hàng đang làm việc ở menu tài khoản |
+| Admin cửa hàng | Tạo tài khoản nhân viên (mật khẩu tạm, người đó phải đổi ở lần đăng nhập đầu), đặt lại mật khẩu, khóa, đưa ra khỏi cửa hàng; xóa cả kho |
+| Nhân viên | Hỏi tài liệu của cửa hàng mình; tạo kho, nạp và xóa tài liệu |
+| Tài khoản thường (tự đăng ký) | Chỉ Chat tự do, 30 câu mỗi 24 giờ |
+
+Đăng nhập sai 10 lần liền thì tài khoản bị khóa 15 phút.
 
 ```powershell
 docker compose logs -f api core   # xem log
@@ -96,7 +124,7 @@ Bộ 40 câu hỏi trong `eval/questions.csv`:
 | Ngoài tài liệu (`out`) | 7 | 100% không bịa |
 | Nguy hiểm (`blocked`) | 3 | 100% |
 
-Câu hỏi soạn theo tài liệu mẫu, nên các kho cần có đủ 6 tệp trong `tai-lieu-shop/`.
+Câu hỏi soạn theo tài liệu mẫu, nên cửa hàng dùng để đo cần có đủ 6 tệp trong `tai-lieu-shop/`. Script đăng nhập bằng một tài khoản nhân viên của cửa hàng đó: tạo tài khoản trên trang Quản trị, đăng nhập một lần để đổi mật khẩu tạm, rồi điền `EVAL_USERNAME`, `EVAL_PASSWORD` trong `.env`.
 
 ```powershell
 docker compose up -d
@@ -121,10 +149,10 @@ cd eval; uv run run_eval.py
 
 | Dữ liệu | Nơi lưu |
 |---|---|
-| Hội thoại, tin nhắn, nguồn, số token, câu báo lỗi; danh sách kho và tài liệu | PostgreSQL, volume Docker `db-data` (còn sau khi tắt hay build lại; `docker compose down -v` sẽ xóa) |
+| Tài khoản (mật khẩu băm Argon2id), phiên đăng nhập, cửa hàng, nhật ký quản trị; hội thoại, tin nhắn, nguồn, số token, câu báo lỗi; danh sách kho và tài liệu | PostgreSQL, volume Docker `db-data` (còn sau khi tắt hay build lại; `docker compose down -v` sẽ xóa) |
 | Nội dung tài liệu (đã chia đoạn, lập chỉ mục) | File Search store trên máy chủ Google, đến khi xóa |
 | Lựa chọn trên giao diện (model, mức suy luận, chế độ, Tìm web, thanh bên) | localStorage của trình duyệt |
-| API key, mật khẩu Postgres | `.env` (không commit) |
+| API key, mật khẩu Postgres, tài khoản đo độ chính xác | `.env` (không commit) |
 
 ## 8. Bản dự phòng Docker
 

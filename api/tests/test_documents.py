@@ -2,7 +2,7 @@
 
 from app.routers import documents
 from app.services import file_search
-from tests.conftest import add_store
+from tests.conftest import add_store, make_user, workspace_id
 
 FILE = {"file": ("a.md", b"x", "text/markdown")}
 
@@ -91,8 +91,9 @@ async def test_delete_removes_from_store(client, monkeypatch):
     assert (await client.get("/api/documents")).json() == []
 
 
-async def test_sync_imports_existing_stores_once(client, monkeypatch):
-    """Bảng stores trống (lần đầu hoặc nâng cấp từ bản dùng .env): nhận các kho có trên Google."""
+async def test_sync_puts_unknown_stores_in_unassigned(client, login_as, monkeypatch):
+    """Kho có trên Google mà bảng chưa có: vào mục "Chưa gán", KHÔNG tự vào workspace nào
+    (tránh kho của cửa hàng này lọt sang cửa hàng khác). Admin chính gán thì mới dùng được."""
 
     async def project_stores():
         return [("fileSearchStores/x", "Cửa hàng")]
@@ -109,6 +110,18 @@ async def test_sync_imports_existing_stores_once(client, monkeypatch):
     monkeypatch.setattr(file_search, "list_documents", fake_list)
     await documents.sync_with_store()
     await documents.sync_with_store()
+    assert (await client.get("/api/stores")).json() == []
+    assert (await client.get("/api/documents")).json() == []
+
+    await make_user("root", platform_admin=True)
+    async with login_as("root") as root:
+        unassigned = (await root.get("/api/admin/stores/unassigned")).json()
+        assert [(s["display_name"], s["document_count"]) for s in unassigned] == [("Cửa hàng", 1)]
+        resp = await root.post(
+            f"/api/admin/stores/{unassigned[0]['id']}/assign",
+            json={"workspace_id": str(await workspace_id())},
+        )
+        assert resp.status_code == 204
     stores = (await client.get("/api/stores")).json()
     assert [(s["display_name"], s["document_count"]) for s in stores] == [("Cửa hàng", 1)]
     listed = (await client.get("/api/documents")).json()
@@ -126,11 +139,15 @@ async def test_sync_removes_documents_gone_from_stores(client, monkeypatch):
     async def empty_list(_stores):
         return []
 
+    async def project_stores():
+        return [("fileSearchStores/x", "x")]
+
     monkeypatch.setattr(file_search, "upload", fake_upload)
     await client.post("/api/documents", files={"file": ("old.md", b"x", "text/markdown")})
     assert len((await client.get("/api/documents")).json()) == 1
     # Tài liệu bị xóa thẳng trên Google
     monkeypatch.setattr(file_search, "list_documents", empty_list)
+    monkeypatch.setattr(file_search, "list_project_stores", project_stores)
     await documents.sync_with_store()
     assert (await client.get("/api/documents")).json() == []
 

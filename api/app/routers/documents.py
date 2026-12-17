@@ -1,30 +1,28 @@
-"""Route quản lý tài liệu trên các kho File Search.
+"""Route quản lý tài liệu trong các kho của workspace đang làm việc.
 
-GET    /api/documents        danh sách tài liệu (của mọi kho)
+GET    /api/documents        danh sách tài liệu (mọi kho của workspace)
 POST   /api/documents        tải tài liệu lên (multipart: file, topic tùy chọn, store tùy chọn)
+DELETE /api/documents/{id}   xóa tài liệu khỏi kho trên Google và khỏi bảng
 Kho do routers/stores.py quản lý.
-DELETE /api/documents/{id}   xóa tài liệu khỏi store và khỏi bảng
 
 Tải lên (kế hoạch mục 8.5): ghi bảng với status = processing, trả ngay;
 tác vụ nền tải lên Google và chờ xử lý xong rồi đổi sang ready (lỗi thì failed).
-Trang Tài liệu tự làm mới để thấy trạng thái.
+
+Tách dữ liệu (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3): truy vấn lọc theo workspace của phiên
+đăng nhập, session gắn phạm vi cho RLS; kho chọn khi nạp phải thuộc workspace đó.
+Đồng bộ lúc khởi động là việc của hệ thống nên chạy bằng kết nối chủ bảng (OwnerSession).
 """
 
 import logging
 import uuid
 from typing import Annotated
 
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    Form,
-    HTTPException,
-    Response,
-    UploadFile,
-)
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Response, UploadFile
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import SessionDep, SessionLocal
+from app.auth import ScopedSessionDep, WorkspaceUser, audit
+from app.db import OwnerSession
 from app.models import Document, Store
 from app.schemas import DocumentOut
 from app.services import file_search
@@ -38,18 +36,23 @@ MAX_BYTES = 100 * 1024 * 1024
 
 
 @router.get("", response_model=list[DocumentOut])
-async def list_documents(session: SessionDep):
-    result = await session.scalars(select(Document).order_by(Document.created_at.desc()))
+async def list_documents(principal: WorkspaceUser, session: ScopedSessionDep):
+    result = await session.scalars(
+        select(Document)
+        .where(Document.workspace_id == principal.workspace_id)
+        .order_by(Document.created_at.desc())
+    )
     return result.all()
 
 
-async def resolve_store(session, store: str | None) -> str:
-    """Kho để nạp: kho người dùng chọn (phải có trong bảng stores) hoặc kho tạo đầu tiên."""
+async def resolve_store(session: AsyncSession, workspace_id: uuid.UUID, store: str | None) -> str:
+    """Kho để nạp: kho đã chọn (phải thuộc workspace) hoặc kho tạo đầu tiên của workspace."""
+    stmt = select(Store.name).where(Store.workspace_id == workspace_id)
     if store:
-        if await session.scalar(select(Store.name).where(Store.name == store)) is None:
+        if await session.scalar(stmt.where(Store.name == store)) is None:
             raise HTTPException(status_code=400, detail="Không tìm thấy kho đã chọn.")
         return store
-    first = await session.scalar(select(Store.name).order_by(Store.created_at).limit(1))
+    first = await session.scalar(stmt.order_by(Store.created_at).limit(1))
     if first is None:
         raise HTTPException(
             status_code=400, detail="Chưa có kho nào. Tạo kho trước rồi nạp tài liệu."
@@ -61,11 +64,12 @@ async def resolve_store(session, store: str | None) -> str:
 async def upload_document(
     background: BackgroundTasks,
     file: UploadFile,
-    session: SessionDep,
+    principal: WorkspaceUser,
+    session: ScopedSessionDep,
     topic: Annotated[str | None, Form()] = None,
     store: Annotated[str | None, Form()] = None,
 ):
-    target = await resolve_store(session, store)
+    target = await resolve_store(session, principal.workspace_id, store)
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="File trống.")
@@ -75,18 +79,21 @@ async def upload_document(
         display_name=file.filename or "tai-lieu",
         topic=(topic or "").strip() or None,
         store=target,
+        workspace_id=principal.workspace_id,
         size_bytes=len(content),
         status="processing",
     )
     session.add(doc)
+    audit(session, principal, "nap_tai_lieu", doc.display_name, principal.workspace)
     await session.commit()
     background.add_task(process_upload, doc.id, content)
     return doc
 
 
 async def process_upload(document_id: uuid.UUID, content: bytes) -> None:
-    """Tác vụ nền: tải lên Google, chờ xử lý, cập nhật trạng thái."""
-    async with SessionLocal() as session:
+    """Tác vụ nền: tải lên Google, chờ xử lý, cập nhật trạng thái. Chạy sau khi trả lời nên không
+    còn phiên người dùng; dùng kết nối chủ bảng với đúng id vừa tạo (đã kiểm quyền ở trên)."""
+    async with OwnerSession() as session:
         doc = await session.get(Document, document_id)
         if doc is None:
             return
@@ -102,8 +109,14 @@ async def process_upload(document_id: uuid.UUID, content: bytes) -> None:
 
 
 @router.delete("/{document_id}", status_code=204)
-async def delete_document(document_id: uuid.UUID, session: SessionDep):
-    doc = await session.get(Document, document_id)
+async def delete_document(
+    document_id: uuid.UUID, principal: WorkspaceUser, session: ScopedSessionDep
+):
+    doc = await session.scalar(
+        select(Document).where(
+            Document.id == document_id, Document.workspace_id == principal.workspace_id
+        )
+    )
     if doc is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
     if doc.gemini_document_name:
@@ -114,6 +127,7 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep):
             raise HTTPException(
                 status_code=502, detail="Không xóa được tài liệu trên Google, thử lại sau."
             ) from e
+    audit(session, principal, "xoa_tai_lieu", doc.display_name, principal.workspace)
     await session.delete(doc)
     await session.commit()
     return Response(status_code=204)
@@ -121,24 +135,27 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep):
 
 async def sync_with_store() -> None:
     """Chạy khi khởi động, để bảng stores và documents khớp với Google:
-    - bảng stores còn trống (lần đầu, hoặc nâng cấp từ bản dùng FILE_SEARCH_STORES trong .env):
-      nhận mọi kho đã có trên Google của API key;
-    - thêm tài liệu có trên kho mà bảng chưa có (ví dụ nạp ở bước 0);
-    - bỏ tài liệu đã sẵn sàng mà không còn trên kho nào (xóa thẳng trên Google), để trang
-      Tài liệu không báo "Sẵn sàng" cho tệp không còn được tìm;
+    - kho có trên Google mà bảng chưa có: thêm vào mục "Chưa gán" (workspace_id NULL), chỉ admin
+      chính thấy và gán. KHÔNG tự đưa vào workspace nào, để kho của cửa hàng này không lọt sang
+      cửa hàng khác (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3, lớp 4);
+    - thêm tài liệu có trên kho mà bảng chưa có, cùng workspace với kho;
+    - bỏ tài liệu đã sẵn sàng mà không còn trên kho nào (xóa thẳng trên Google);
     - ghi kho cho tài liệu cũ chưa có (trước khi có nhiều kho);
     - đánh dấu failed các tài liệu kẹt ở processing do api khởi động lại giữa chừng.
     Đọc Google lỗi thì báo lỗi và không đổi gì (không xóa nhầm)."""
-    async with SessionLocal() as session:
-        if await session.scalar(select(Store.id).limit(1)) is None:
-            for name, display_name in await file_search.list_project_stores():
-                logger.info("nhận kho đã có trên Google: %s", display_name)
-                session.add(Store(name=name, display_name=display_name))
-            await session.commit()
-        store_names = list((await session.scalars(select(Store.name))).all())
-    store_docs = await file_search.list_documents(store_names)
+    project_stores = await file_search.list_project_stores()
+    async with OwnerSession() as session:
+        known_stores = {s.name: s for s in (await session.scalars(select(Store))).all()}
+        for name, display_name in project_stores:
+            if name not in known_stores:
+                logger.info("kho chưa gán workspace: %s", display_name)
+                store = Store(name=name, display_name=display_name, workspace_id=None)
+                session.add(store)
+                known_stores[name] = store
+        await session.commit()
+    store_docs = await file_search.list_documents(list(known_stores))
     found = {d.name for d in store_docs}
-    async with SessionLocal() as session:
+    async with OwnerSession() as session:
         gone = await session.scalars(
             select(Document).where(
                 Document.status == "ready", Document.gemini_document_name.not_in(found)
@@ -162,6 +179,7 @@ async def sync_with_store() -> None:
                         display_name=d.display_name,
                         topic=d.topic,
                         store=d.store,
+                        workspace_id=known_stores[d.store].workspace_id,
                         gemini_document_name=d.name,
                         size_bytes=d.size_bytes,
                         status="ready",

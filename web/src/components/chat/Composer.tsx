@@ -2,6 +2,8 @@
  * Ô nhập câu hỏi (kế hoạch mục 9.2): tự giãn; Enter gửi, Shift+Enter xuống dòng;
  * chọn chế độ Tài liệu / Chat tự do, model, mức suy luận, công tắc Tìm web; nút Gửi / Dừng;
  * dòng nhắc cố định bên dưới.
+ * Tài khoản chưa thuộc cửa hàng nào (không có workspace) chỉ có Chat tự do: ẩn nút chọn chế độ
+ * (lib/preferences.ts tạm dùng chế độ chat; api cũng từ chối chế độ Tài liệu).
  */
 import { AuiIf, ComposerPrimitive } from '@assistant-ui/react'
 import { ArrowUp, FileText, Globe, MessageSquare, Square } from 'lucide-react'
@@ -12,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Mode } from '@/lib/api'
+import { useMe } from '@/lib/auth'
 import { setPreferences, usePreferences } from '@/lib/preferences'
 
 const PLACEHOLDER: Record<Mode, string> = {
@@ -71,6 +74,7 @@ function WebSearchSwitch() {
 
 export function Composer() {
   const { mode } = usePreferences()
+  const docsAvailable = !!useMe().data?.workspace
   return (
     <div className="flex flex-col gap-2">
       <ComposerPrimitive.Root className="rounded-2xl border border-border bg-card shadow-[0_2px_12px_oklch(0_0_0/0.05)] transition-shadow focus-within:border-ring/40 focus-within:shadow-[0_2px_16px_oklch(0_0_0/0.09)]">
@@ -82,7 +86,7 @@ export function Composer() {
           className="block max-h-52 min-h-14 w-full resize-none bg-transparent px-4 pt-4 pb-1 text-[0.9375rem] leading-relaxed outline-none placeholder:text-muted-foreground"
         />
         <div className="flex flex-wrap items-center gap-1.5 px-3 pt-1 pb-3">
-          <ModeSwitch />
+          {docsAvailable && <ModeSwitch />}
           <WebSearchSwitch />
           <div className="ml-auto flex min-w-0 items-center gap-1.5">
             <ModelPicker />

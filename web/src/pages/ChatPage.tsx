@@ -14,6 +14,7 @@ import { Thread } from '@/components/chat/Thread'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, type Message } from '@/lib/api'
+import { ME_KEY } from '@/lib/auth'
 import { CONVERSATIONS_KEY } from '@/lib/queryKeys'
 import { createChatAdapter, toThreadMessage } from '@/lib/runtime'
 
@@ -38,7 +39,11 @@ function ChatRuntime({ conversationId, history, onCreated }: ChatRuntimeProps) {
         return created.id
       },
       sentIds: new Set(history.filter((m) => m.role === 'user').map((m) => m.id)),
-      onSettled: () => queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
+      onSettled: () => {
+        queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY })
+        // Số câu đã hỏi trong 24 giờ (menu tài khoản) vừa tăng
+        queryClient.invalidateQueries({ queryKey: ME_KEY })
+      },
     })
   })
   const initialMessages = useMemo(() => history.map(toThreadMessage), [history])

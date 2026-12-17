@@ -5,6 +5,10 @@
  * (kế hoạch mục 8.3). Đổi một bên thì đổi bên kia.
  * Đọc SSE bằng fetch + ReadableStream (EventSource chỉ hỗ trợ GET):
  * https://github.com/rexxars/eventsource-parser
+ *
+ * Đăng nhập dùng cookie HttpOnly do api đặt (trình duyệt tự gửi, JavaScript không đọc được).
+ * Mọi yêu cầu sửa dữ liệu gửi kèm header X-CSRF-Token lấy từ `GET /api/auth/me`
+ * (OWASP CSRF Prevention, docs/ke-hoach-dang-nhap-phan-quyen.md mục 4.5).
  */
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 
@@ -82,6 +86,81 @@ export type StoreItem = {
   created_at: string
 }
 
+// --- Đăng nhập, tài khoản, workspace (api/app/schemas.py) ---
+
+export type Role = 'platform_admin' | 'workspace_admin' | 'member' | 'user'
+export type WorkspaceRef = { id: string; name: string }
+
+export type MeUser = {
+  id: string
+  username: string
+  display_name: string
+  role: Role
+  must_change_password: boolean
+}
+
+/** `user` null = chưa đăng nhập. `daily_limit` null = không giới hạn. */
+export type Me = {
+  user: MeUser | null
+  workspace: WorkspaceRef | null
+  workspace_suspended: boolean
+  csrf_token: string | null
+  allow_registration: boolean
+  password_min_length: number
+  daily_used: number
+  daily_limit: number | null
+}
+
+export type UserItem = {
+  id: string
+  username: string
+  display_name: string
+  role: Role
+  workspace: WorkspaceRef | null
+  is_active: boolean
+  must_change_password: boolean
+  locked: boolean
+  created_at: string
+  last_login_at: string | null
+}
+
+export type UserUpdate = {
+  display_name?: string
+  is_active?: boolean
+  workspace_id?: string
+  remove_from_workspace?: boolean
+  workspace_role?: 'admin' | 'member'
+}
+
+export type WorkspaceItem = {
+  id: string
+  name: string
+  is_active: boolean
+  member_count: number
+  admin_count: number
+  store_count: number
+  document_count: number
+  created_at: string
+}
+
+export type UnassignedStore = {
+  id: string
+  name: string
+  display_name: string
+  document_count: number
+  created_at: string
+}
+
+export type AuditItem = {
+  id: string
+  created_at: string
+  actor_name: string
+  workspace_name: string | null
+  action: string
+  target: string | null
+  detail: Record<string, unknown>
+}
+
 export type SendMessageBody = {
   message: string
   mode: Mode
@@ -124,8 +203,30 @@ export class ApiError extends Error {
   }
 }
 
+let csrfToken: string | null = null
+
+/** Ghi mã chống CSRF của phiên hiện tại (đọc từ /api/auth/me hoặc kết quả đăng nhập). */
+export function setCsrfToken(token: string | null) {
+  csrfToken = token
+}
+
+/** Thêm X-CSRF-Token vào yêu cầu sửa dữ liệu. */
+function withCsrf(init: RequestInit = {}): RequestInit {
+  const method = (init.method ?? 'GET').toUpperCase()
+  if (method === 'GET' || !csrfToken) return init
+  const headers = new Headers(init.headers)
+  headers.set('X-CSRF-Token', csrfToken)
+  return { ...init, headers }
+}
+
+/** Phiên hết hạn hoặc bị thu hồi (401): báo cho lib/auth.tsx tải lại thông tin đăng nhập. */
+export const SESSION_EXPIRED_EVENT = 'llm-gateway:session-expired'
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(path, init)
+  const resp = await fetch(path, withCsrf(init))
+  if (resp.status === 401 && !path.startsWith('/api/auth/')) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  }
   if (!resp.ok) throw new ApiError(resp.status, await errorMessage(resp))
   if (resp.status === 204) return undefined as T
   return (await resp.json()) as T
@@ -150,6 +251,61 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   models: () => request<ModelsResponse>('/api/models'),
+
+  me: () => request<Me>('/api/auth/me'),
+  login: (body: { username: string; password: string; remember: boolean }) =>
+    request<Me>('/api/auth/login', { method: 'POST', ...json(body) }),
+  register: (body: {
+    username: string
+    display_name: string
+    password: string
+    remember: boolean
+  }) => request<Me>('/api/auth/register', { method: 'POST', ...json(body) }),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<Me>('/api/auth/password', {
+      method: 'POST',
+      ...json({ current_password, new_password }),
+    }),
+  chooseWorkspace: (workspace_id: string | null) =>
+    request<Me>('/api/auth/workspace', { method: 'PUT', ...json({ workspace_id }) }),
+
+  users: (params: { q?: string; workspace_id?: string }) => {
+    const query = new URLSearchParams()
+    if (params.q?.trim()) query.set('q', params.q.trim())
+    if (params.workspace_id) query.set('workspace_id', params.workspace_id)
+    return request<UserItem[]>(`/api/admin/users?${query}`)
+  },
+  createUser: (body: {
+    username: string
+    display_name: string
+    password: string
+    workspace_id?: string | null
+  }) => request<UserItem>('/api/admin/users', { method: 'POST', ...json(body) }),
+  updateUser: (id: string, body: UserUpdate) =>
+    request<UserItem>(`/api/admin/users/${id}`, { method: 'PATCH', ...json(body) }),
+  resetPassword: (id: string, new_password: string) =>
+    request<void>(`/api/admin/users/${id}/password`, { method: 'POST', ...json({ new_password }) }),
+  deleteUser: (id: string) => request<void>(`/api/admin/users/${id}`, { method: 'DELETE' }),
+
+  workspaces: () => request<WorkspaceItem[]>('/api/admin/workspaces'),
+  createWorkspace: (name: string) =>
+    request<WorkspaceItem>('/api/admin/workspaces', { method: 'POST', ...json({ name }) }),
+  updateWorkspace: (id: string, body: { name?: string; is_active?: boolean }) =>
+    request<WorkspaceItem>(`/api/admin/workspaces/${id}`, { method: 'PATCH', ...json(body) }),
+  deleteWorkspace: (id: string, confirmName: string) =>
+    request<void>(
+      `/api/admin/workspaces/${id}?${new URLSearchParams({ confirm_name: confirmName })}`,
+      { method: 'DELETE' },
+    ),
+
+  unassignedStores: () => request<UnassignedStore[]>('/api/admin/stores/unassigned'),
+  assignStore: (id: string, workspace_id: string) =>
+    request<void>(`/api/admin/stores/${id}/assign`, { method: 'POST', ...json({ workspace_id }) }),
+  deleteUnassignedStore: (id: string) =>
+    request<void>(`/api/admin/stores/${id}`, { method: 'DELETE' }),
+
+  audit: () => request<AuditItem[]>('/api/admin/audit'),
 
   conversations: () => request<Conversation[]>('/api/conversations'),
   createConversation: () =>
@@ -187,11 +343,11 @@ export async function* streamMessage(
   body: SendMessageBody,
   signal: AbortSignal,
 ): AsyncGenerator<StreamEvent> {
-  const resp = await fetch(`/api/conversations/${conversationId}/messages`, {
-    method: 'POST',
-    signal,
-    ...json(body),
-  })
+  const resp = await fetch(
+    `/api/conversations/${conversationId}/messages`,
+    withCsrf({ method: 'POST', signal, ...json(body) }),
+  )
+  if (resp.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
   if (!resp.ok || !resp.body) throw new ApiError(resp.status, await errorMessage(resp))
 
   const events = resp.body

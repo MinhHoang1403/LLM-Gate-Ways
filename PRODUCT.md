@@ -8,7 +8,15 @@ web
 
 ## Users
 
-Chủ dự án tự dùng để thử và demo ý tưởng cho người khác xem, trên chính máy của mình (trang chỉ mở ở `127.0.0.1:8080`, không đăng nhập). Người xem demo cần thấy rõ câu trả lời lấy từ đâu (tài liệu, web, hay chat tự do), model nào, mức suy luận nào, tốn bao nhiêu token.
+Chủ dự án tự dùng để thử và demo ý tưởng cho người khác xem, trên chính máy của mình (trang chỉ mở ở `127.0.0.1:8080`). Người xem demo cần thấy rõ câu trả lời lấy từ đâu (tài liệu, web, hay chat tự do), model nào, mức suy luận nào, tốn bao nhiêu token.
+
+Có đăng nhập và nhiều cửa hàng (workspace), thiết kế ở `docs/ke-hoach-dang-nhap-phan-quyen.md`:
+
+- **Admin chính** (một người, tạo bằng lệnh): quản lý mọi cửa hàng, tài khoản, kho chưa gán.
+- **Admin cửa hàng:** tạo và quản lý tài khoản nhân viên của cửa hàng mình.
+- **Nhân viên:** hỏi tài liệu của cửa hàng mình (cửa hàng khác không thấy).
+- **Tài khoản thường** (tự đăng ký): chỉ Chat tự do, 30 câu mỗi 24 giờ.
+- **Khách** (chưa đăng nhập): chỉ thấy màn hình chào và nút Đăng nhập, Đăng ký.
 
 ## Product Purpose
 
@@ -53,7 +61,8 @@ Một lớp trung gian mỏng: lõi Rust quyết định tài liệu → web →
 1. Nguồn luôn hiện rõ: người xem phải biết câu trả lời từ tài liệu, web hay model.
 2. Không bịa: "không có thông tin" là kết quả hợp lệ, hiển thị đàng hoàng.
 3. Lỗi nói thật: báo đúng nguyên nhân (ví dụ hết hạn mức) và cách xử lý.
-4. Mở là dùng được: không đăng nhập, không bước cài đặt trên giao diện.
+4. Ít bước: đăng ký xong là vào luôn; nhân viên được admin tạo tài khoản, đổi mật khẩu một lần rồi dùng.
+5. Dữ liệu cửa hàng nào ở cửa hàng đó: giao diện không gợi ý hay để lộ dữ liệu của cửa hàng khác.
 
 ## Accessibility & Inclusion
 
