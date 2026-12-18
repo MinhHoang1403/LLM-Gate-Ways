@@ -95,6 +95,13 @@ class DocumentOut(BaseModel):
     created_at: datetime
 
 
+class DemoStoreOut(BaseModel):
+    """Kho mẫu khách dùng thử hỏi được (chỉ đọc)."""
+
+    display_name: str
+    documents: list[DocumentOut]
+
+
 class StoreOut(BaseModel):
     """Một kho tài liệu. `enabled`: chế độ Tài liệu có tìm trong kho này không."""
 
@@ -119,7 +126,7 @@ class StoreUpdate(BaseModel):
 
 # --- Đăng nhập, tài khoản, workspace (docs/ke-hoach-dang-nhap-phan-quyen.md) ---
 
-Role = Literal["platform_admin", "workspace_admin", "member", "user"]
+Role = Literal["platform_admin", "workspace_admin", "member", "user", "guest"]
 # Tên đăng nhập: 3–32 ký tự a-z 0-9 . _ - (không phân biệt hoa thường, lưu chữ thường)
 USERNAME_PATTERN = r"^[A-Za-z0-9._-]{3,32}$"
 
@@ -164,6 +171,15 @@ class MeUser(BaseModel):
     must_change_password: bool
 
 
+class GuestInfo(BaseModel):
+    """Giới hạn của khách dùng thử, để giao diện báo trước (api vẫn kiểm ở mọi route)."""
+
+    retention_days: int
+    max_stores: int
+    max_files: int
+    max_file_mb: int
+
+
 class MeOut(BaseModel):
     """`user` None = chưa đăng nhập. `csrf_token` gửi lại qua header X-CSRF-Token."""
 
@@ -176,6 +192,11 @@ class MeOut(BaseModel):
     # Câu đã hỏi hôm nay / giới hạn mỗi ngày (None = không giới hạn)
     daily_used: int = 0
     daily_limit: int | None = None
+    # Chưa đăng nhập thì giao diện tự tạo khách dùng thử (POST /api/auth/guest)
+    allow_guests: bool = True
+    # Câu hỏi gợi ý trên màn hình trống của khách
+    sample_questions: list[str] = []
+    guest: GuestInfo | None = None
 
 
 class UserOut(BaseModel):
@@ -220,6 +241,7 @@ class WorkspaceOut(BaseModel):
     id: uuid.UUID
     name: str
     is_active: bool
+    is_demo: bool = False
     member_count: int = 0
     admin_count: int = 0
     store_count: int = 0
@@ -234,6 +256,7 @@ class WorkspaceCreate(BaseModel):
 class WorkspaceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     is_active: bool | None = None
+    is_demo: bool | None = None
 
 
 class UnassignedStoreOut(BaseModel):

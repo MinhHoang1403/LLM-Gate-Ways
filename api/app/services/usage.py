@@ -11,7 +11,7 @@ from datetime import timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import PLATFORM_ADMIN, USER, Principal, utcnow
+from app.auth import GUEST, PLATFORM_ADMIN, USER, Principal, utcnow
 from app.config import get_settings
 from app.models import UsageEvent
 
@@ -21,10 +21,8 @@ def daily_limit(principal: Principal) -> int | None:
     if principal.role == PLATFORM_ADMIN:
         return None
     settings = get_settings()
-    limit = (
-        settings.daily_messages_user if principal.role == USER else settings.daily_messages_member
-    )
-    return limit or None
+    limits = {USER: settings.daily_messages_user, GUEST: settings.daily_messages_guest}
+    return limits.get(principal.role, settings.daily_messages_member) or None
 
 
 async def daily_used(session: AsyncSession, principal: Principal) -> int:

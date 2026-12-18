@@ -52,6 +52,7 @@ async def fresh_tables():
         await conn.run_sync(Base.metadata.create_all)
     auth_router.LOGIN_FAILURES.reset()
     auth_router.REGISTRATIONS.reset()
+    auth_router.GUESTS.reset()
     yield
 
 

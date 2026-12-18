@@ -1,13 +1,14 @@
 /**
  * Mục Cửa hàng (workspace) của trang Quản trị, chỉ admin chính thấy.
  * Mỗi cửa hàng là một vùng dữ liệu riêng: kho, tài liệu, nhân viên, cuộc trò chuyện
- * (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3). Tạo, đổi tên, tạm dừng / mở lại, xóa.
+ * (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3). Tạo, đổi tên, tạm dừng / mở lại, đặt làm kho mẫu
+ * cho khách dùng thử (khách hỏi được các kho đang bật của nó, chỉ đọc), xóa.
  * Xóa phải gõ đúng tên cửa hàng: xóa luôn kho trên Google, tài liệu, cuộc trò chuyện; nhân viên
  * thành tài khoản thường (api kiểm lại `confirm_name`).
  */
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { FlaskConical, Loader2, MoreHorizontal, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { QueryState } from '@/components/admin/shared'
@@ -191,6 +192,10 @@ function WorkspaceRow({
     (is_active: boolean) => api.updateWorkspace(workspace.id, { is_active }),
     { error: 'Không đổi được trạng thái' },
   )
+  const toggleDemo = useAdminMutation(
+    (is_demo: boolean) => api.updateWorkspace(workspace.id, { is_demo }),
+    { error: 'Không đổi được kho mẫu' },
+  )
   const w = workspace
   return (
     <li className="flex items-center gap-3 px-4 py-3">
@@ -200,6 +205,11 @@ function WorkspaceRow({
           {!w.is_active && (
             <span className="rounded-md bg-src-warn-soft px-1.5 py-0.5 text-[11px] font-medium text-src-warn">
               Tạm dừng
+            </span>
+          )}
+          {w.is_demo && (
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              Kho mẫu cho khách
             </span>
           )}
         </p>
@@ -223,6 +233,10 @@ function WorkspaceRow({
           <DropdownMenuItem onSelect={() => toggle.mutate(!w.is_active)}>
             {w.is_active ? <Pause aria-hidden /> : <Play aria-hidden />}
             {w.is_active ? 'Tạm dừng' : 'Mở lại'}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => toggleDemo.mutate(!w.is_demo)}>
+            <FlaskConical aria-hidden />
+            {w.is_demo ? 'Bỏ làm kho mẫu cho khách' : 'Dùng làm kho mẫu cho khách'}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onDelete}>

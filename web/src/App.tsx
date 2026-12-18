@@ -1,6 +1,7 @@
 /**
  * Khung ứng dụng: thanh bên + nội dung theo địa chỉ.
- * - `/`, `/c/:id`: trang chat (khách: màn hình chào có nút Đăng nhập / Đăng ký)
+ * - `/`, `/c/:id`: trang chat. Chưa đăng nhập thì tự thành khách dùng thử (lib/auth.ts,
+ *   useGuestStart); không tạo được khách thì màn hình chào có nút Đăng nhập / Đăng ký.
  * - `/tai-lieu`: trang Tài liệu (người thuộc cửa hàng, admin chính)
  * - `/quan-tri`: trang Quản trị hệ thống (chỉ admin; tài khoản thường không thấy mục này)
  * Trang chỉ ẩn/hiện cho dễ dùng; quyền thật do api kiểm ở mọi route (app/auth.py).
@@ -20,7 +21,7 @@ import { Sidebar } from '@/components/sidebar/Sidebar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import type { Me } from '@/lib/api'
-import { isAdmin, useMe, useSessionWatcher } from '@/lib/auth'
+import { isAdmin, useGuestStart, useMe, useSessionWatcher } from '@/lib/auth'
 import { setDocsAvailable, setPreferences, usePreferences } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
 import { AdminPage } from '@/pages/AdminPage'
@@ -78,11 +79,14 @@ function TopBar({
 }
 
 /** Các trang theo vai. Khách chỉ có màn hình chào; trang không được phép thì về trang chính. */
-function AppRoutes({ me }: { me: Me }) {
+function AppRoutes({ me, guestError }: { me: Me; guestError: string | null }) {
   if (!me.user) {
     return (
       <Routes>
-        <Route path="/" element={<GuestWelcome allowRegistration={me.allow_registration} />} />
+        <Route
+          path="/"
+          element={<GuestWelcome allowRegistration={me.allow_registration} guestError={guestError} />}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     )
@@ -118,12 +122,13 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
 export default function App() {
   const me = useMe()
   useSessionWatcher(me.data)
+  const guest = useGuestStart(me.data)
 
   // Chưa thuộc cửa hàng nào thì không có chế độ Tài liệu: tạm dùng Chat tự do (lib/preferences.ts)
   const docsAvailable = !!me.data?.workspace
   useEffect(() => setDocsAvailable(docsAvailable), [docsAvailable])
 
-  if (me.isPending) {
+  if (me.isPending || guest.pending) {
     return (
       <div className="grid h-dvh place-items-center" aria-label="Đang tải">
         <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
@@ -140,10 +145,10 @@ export default function App() {
       </div>
     )
   }
-  return <Shell me={me.data} />
+  return <Shell me={me.data} guestError={guest.error} />
 }
 
-function Shell({ me }: { me: Me }) {
+function Shell({ me, guestError }: { me: Me; guestError: string | null }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { sidebarCollapsed } = usePreferences()
   const close = () => setDrawerOpen(false)
@@ -186,7 +191,7 @@ function Shell({ me }: { me: Me }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar visibleOnWide={sidebarCollapsed} showNewChat={!!me.user} onOpen={open} />
         <main className="min-h-0 flex-1">
-          <AppRoutes me={me} />
+          <AppRoutes me={me} guestError={guestError} />
         </main>
       </div>
       <AuthDialog me={me} />

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import NO_PERMISSION, ScopedSessionDep, WorkspaceUser, audit
 from app.models import Document, Store
 from app.schemas import StoreCreate, StoreOut, StoreUpdate
-from app.services import file_search
+from app.services import file_search, guests
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +89,7 @@ async def create_store(body: StoreCreate, principal: WorkspaceUser, session: Sco
     display_name = body.display_name.strip()
     if not display_name:
         raise HTTPException(status_code=400, detail="Tên kho trống.")
+    await guests.check_new_store(session, principal)
     try:
         name = await file_search.create_store(display_name)
     except Exception as e:

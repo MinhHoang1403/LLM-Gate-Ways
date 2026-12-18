@@ -2,11 +2,12 @@
 
 Việc của file này: tạo ứng dụng FastAPI, gắn các router trong app/routers/,
 chặn yêu cầu sửa dữ liệu đến từ trang web khác (CSRF), và khi khởi động thì đồng bộ bảng
-stores, documents với File Search trên Google.
+stores, documents với File Search trên Google; chạy nền việc dọn khách dùng thử lâu không dùng.
 Route theo docs/ke-hoach-llm-gateway.md mục 8.3 và docs/ke-hoach-dang-nhap-phan-quyen.md.
 Bảng được tạo bằng Alembic (`alembic upgrade head` chạy trước uvicorn, xem api/Dockerfile).
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -17,11 +18,13 @@ from fastapi.responses import JSONResponse
 
 from app.auth import UNSAFE_METHODS
 from app.routers import admin, auth, conversations, documents, meta, stores
+from app.services import guests
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 CROSS_SITE = "Yêu cầu đến từ trang web khác nên bị chặn."
+CLEAN_GUESTS_EVERY = 3600  # giây
 
 
 @asynccontextmanager
@@ -31,7 +34,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     except Exception as e:
         # Không chặn khởi động: chat tự do vẫn dùng được khi Google tạm lỗi.
         logger.warning("không đồng bộ được tài liệu với File Search store: %s", e)
+    cleaner = asyncio.create_task(clean_guests_forever())
     yield
+    cleaner.cancel()
+
+
+async def clean_guests_forever() -> None:
+    """Mỗi giờ xóa khách dùng thử lâu không dùng (kèm kho trên Google), lần đầu lúc khởi động."""
+    while True:
+        try:
+            await guests.cleanup_expired()
+        except Exception:
+            logger.exception("dọn khách dùng thử thất bại")
+        await asyncio.sleep(CLEAN_GUESTS_EVERY)
 
 
 app = FastAPI(title="LLM Gateway API", lifespan=lifespan)

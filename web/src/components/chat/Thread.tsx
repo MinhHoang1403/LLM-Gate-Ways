@@ -20,9 +20,23 @@ const SAMPLE_QUESTIONS = [
   'Áo giảm giá 30% có đổi được không?',
 ]
 
+/** Lời giới thiệu theo người dùng và chế độ. */
+function intro(isGuest: boolean, docsAvailable: boolean, mode: string): string {
+  if (!docsAvailable)
+    return 'Bạn đang dùng Chat tự do: trò chuyện trực tiếp với Gemini. Muốn hỏi tài liệu của cửa hàng, nhờ admin thêm tài khoản vào cửa hàng.'
+  if (mode !== 'docs') return 'Chế độ Chat tự do: trò chuyện trực tiếp với Gemini, không dùng tài liệu.'
+  if (isGuest)
+    return 'Bạn đang dùng thử chế độ Tài liệu: hỏi bộ tài liệu mẫu có sẵn, hoặc nạp tệp của bạn (PDF, Word, Excel…) ở trang Tài liệu rồi hỏi. Câu trả lời ghi rõ tệp làm nguồn.'
+  return 'Chế độ Tài liệu: trả lời từ tài liệu đã nạp và ghi rõ nguồn. Không có trong tài liệu thì nói không có.'
+}
+
 function Welcome() {
   const { mode } = usePreferences()
-  const docsAvailable = !!useMe().data?.workspace
+  const me = useMe().data
+  const docsAvailable = !!me?.workspace
+  const isGuest = me?.user?.role === 'guest'
+  // Khách hỏi kho mẫu nên dùng câu gợi ý theo kho mẫu (GUEST_SAMPLE_QUESTIONS trong .env)
+  const questions = isGuest ? (me?.sample_questions ?? []) : SAMPLE_QUESTIONS
   return (
     <div className="flex flex-1 flex-col justify-center gap-8 pb-12">
       <div className="flex flex-col gap-2">
@@ -30,16 +44,12 @@ function Welcome() {
           Hôm nay bạn muốn hỏi gì?
         </h1>
         <p className="max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {!docsAvailable
-            ? 'Bạn đang dùng Chat tự do: trò chuyện trực tiếp với Gemini. Muốn hỏi tài liệu của cửa hàng, nhờ admin thêm tài khoản vào cửa hàng.'
-            : mode === 'docs'
-              ? 'Chế độ Tài liệu: trả lời từ tài liệu đã nạp và ghi rõ nguồn. Không có trong tài liệu thì nói không có.'
-              : 'Chế độ Chat tự do: trò chuyện trực tiếp với Gemini, không dùng tài liệu.'}
+          {intro(isGuest, docsAvailable, mode)}
         </p>
       </div>
       {docsAvailable && mode === 'docs' && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {SAMPLE_QUESTIONS.map((q) => (
+          {questions.map((q) => (
             <ThreadPrimitive.Suggestion
               key={q}
               prompt={q}

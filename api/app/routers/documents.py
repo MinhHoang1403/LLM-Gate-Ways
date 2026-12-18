@@ -1,6 +1,7 @@
 """Route quản lý tài liệu trong các kho của workspace đang làm việc.
 
 GET    /api/documents        danh sách tài liệu (mọi kho của workspace)
+GET    /api/documents/demo   kho mẫu khách hỏi được (chỉ đọc; chỉ khách dùng thử)
 POST   /api/documents        tải tài liệu lên (multipart: file, topic tùy chọn, store tùy chọn)
 DELETE /api/documents/{id}   xóa tài liệu khỏi kho trên Google và khỏi bảng
 Kho do routers/stores.py quản lý.
@@ -24,8 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import ScopedSessionDep, WorkspaceUser, audit
 from app.db import OwnerSession
 from app.models import Document, Store
-from app.schemas import DocumentOut
-from app.services import convert, file_search
+from app.schemas import DemoStoreOut, DocumentOut
+from app.services import convert, file_search, guests
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,17 @@ async def list_documents(principal: WorkspaceUser, session: ScopedSessionDep):
         .order_by(Document.created_at.desc())
     )
     return result.all()
+
+
+@router.get("/demo", response_model=list[DemoStoreOut])
+async def list_demo(principal: WorkspaceUser):
+    """Kho mẫu và tài liệu bên trong, cho trang Tài liệu của khách biết đang hỏi được gì."""
+    if not principal.is_guest:
+        return []
+    return [
+        DemoStoreOut(display_name=store.display_name, documents=docs)
+        for store, docs in await guests.demo_stores()
+    ]
 
 
 async def resolve_store(session: AsyncSession, workspace_id: uuid.UUID, store: str | None) -> str:
@@ -81,6 +93,7 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="File trống.")
     if len(content) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="File lớn hơn 100 MB.")
+    await guests.check_upload(session, principal, len(content))
     doc = Document(
         display_name=filename,
         topic=(topic or "").strip() or None,

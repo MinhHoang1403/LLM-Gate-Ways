@@ -39,13 +39,17 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(100), unique=True)
     # Tạm dừng: thành viên vẫn đăng nhập được nhưng không dùng được dữ liệu của cửa hàng
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Cửa hàng riêng của một khách dùng thử (tự tạo, tự xóa; không hiện ở trang Quản trị)
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Kho đang bật của cửa hàng này là kho mẫu: khách hỏi được (chỉ đọc)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class User(Base):
     """Tài khoản. Vai suy ra từ các cột (xem app/auth.py, `role_of`):
     admin chính (`is_platform_admin`), admin workspace / nhân viên (`workspace_role`),
-    tài khoản thường (không thuộc workspace)."""
+    tài khoản thường (không thuộc workspace), khách dùng thử (`is_guest`)."""
 
     __tablename__ = "users"
     # Chỉ có tối đa một admin chính (chỉ mục duy nhất có điều kiện)
@@ -73,6 +77,8 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Tài khoản do admin tạo hoặc vừa được đặt lại mật khẩu: phải đổi ở lần đăng nhập đầu
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Khách dùng thử: tự tạo khi chưa đăng nhập, không có mật khẩu dùng được, không đăng nhập lại
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

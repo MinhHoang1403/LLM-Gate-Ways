@@ -15,7 +15,7 @@ Trang chat giống ChatGPT/Claude/Gemini, người dùng chọn model và mức 
 
 Kết nối Gemini bằng **API key** (không dùng cookie gemini.google.com, không dùng Gems).
 
-**Có đăng nhập, cửa hàng (workspace), phân quyền** (`docs/ke-hoach-dang-nhap-phan-quyen.md`): admin chính duy nhất (tạo bằng `python -m app.cli tao-admin-chinh`), admin cửa hàng, nhân viên, tài khoản thường tự đăng ký (chỉ Chat tự do). Dữ liệu tách theo cửa hàng ở 5 lớp, có Postgres RLS (api kết nối bằng `llm_app`). Chưa có HTTPS nên cổng `web` vẫn chỉ mở trên `127.0.0.1:8080`.
+**Có đăng nhập, cửa hàng (workspace), phân quyền** (`docs/ke-hoach-dang-nhap-phan-quyen.md`): admin chính duy nhất (tạo bằng `python -m app.cli tao-admin-chinh`), admin cửa hàng, nhân viên, tài khoản thường tự đăng ký (chỉ Chat tự do), khách dùng thử (tự tạo khi chưa đăng nhập, cửa hàng riêng + kho mẫu chỉ đọc, tự xóa sau 3 ngày không dùng; mục 12). Dữ liệu tách theo cửa hàng ở 5 lớp, có Postgres RLS (api kết nối bằng `llm_app`). Chưa có HTTPS nên cổng `web` vẫn chỉ mở trên `127.0.0.1:8080`.
 
 Bốn khối, chạy bằng Docker Compose:
 
@@ -132,6 +132,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | – | Sau MVP: báo lỗi Gemini theo nguyên nhân, nhiều kho tài liệu, rà soát toàn hệ thống | ✅ | core 28 test, api 24 test; tsc, eslint, clippy, ruff sạch; thử thật trên trình duyệt. Chi tiết ở Nhật ký |
 | – | Quản lý kho trên giao diện (phần 1 của hướng nhúng vào website) | ✅ | core 27 test, api 29 test; thử thật: tạo kho, nạp, hỏi, tắt, đổi tên, xóa. Phần 2–4 (đăng nhập, widget, máy chủ) chưa làm |
 | – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 70 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
+| – | Khách dùng thử (cho nhà tuyển dụng thử khi deploy) | ✅ | api 82 test, ruff, tsc, eslint sạch; thử thật: khách tự tạo, hỏi kho mẫu, nạp tệp riêng và hỏi, hai khách cách ly, trang Quản trị ẩn khách, điện thoại |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -232,4 +233,10 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Lỗi tìm thấy khi nạp: 10/13 tệp báo Lỗi. Nguyên nhân (gọi thật với kho thử tạm, đã xóa): `upload_to_file_search_store` chỉ nhận PDF, text, Markdown, HTML; từ chối CSV, JSON, Word, Excel (400 "MIME type must be in a valid type/subtype format"), dù trang Tài liệu ghi nhận Word. Ngoài ra image python-slim không có bảng kiểu tệp nên .docx/.xlsx còn bị gán `application/octet-stream`. Đường `files.upload` + `import_file` nhận Word, Excel nhưng mất tên tệp (thẻ nguồn hiện mã vô nghĩa).
   - Sửa: `api/app/services/convert.py` đổi Word, Excel, CSV sang Markdown trước khi nạp (mỗi dòng bảng kèm tên cột, số tiền viết 22.990.000), giữ tên tệp gốc; định dạng chưa hỗ trợ báo 400 ngay khi tải lên. Thêm python-docx, openpyxl vào api; 6 test mới (api 70 test).
   - Nạp đủ 13 tệp vào 3 kho (tất cả Sẵn sàng). Hỏi thật 19 câu (tắt Tìm web): 17 đúng, trích đúng file; 2 câu cần ghép hai tài liệu chỉ đúng một nửa (giới hạn tìm đoạn của File Search); câu ngoài tài liệu đều báo không có. Gemini có lúc đọc sai mã sản phẩm (ghi DT17 thay vì DT16) dù tên, thông số đúng.
-
+- **18/12/2026** · Khách dùng thử (nhánh `feature/che-do-khach`; chủ dự án muốn deploy, để vào CV cho nhà tuyển dụng thử; chọn: mỗi khách một cửa hàng riêng, kho mẫu chỉ đọc, giới hạn vừa phải, cho bật Tìm web):
+  - api: cột `users.is_guest`, `workspaces.is_guest`, `workspaces.is_demo` (migration `d5b2e7a1c9f3`); vai `guest`; `POST /api/auth/guest`; `services/guests.py` (tạo khách, kho mẫu, giới hạn, tự dọn mỗi giờ trong `lifespan`); chế độ Tài liệu của khách gửi thêm kho đang bật của cửa hàng mẫu; `GET /api/documents/demo`; Quản trị ẩn khách, thêm bật/tắt kho mẫu (nhật ký `bat_kho_mau`). Giới hạn trong `.env` (`ALLOW_GUESTS`, `DAILY_MESSAGES_GUEST`, `GUEST_*`, mẫu ở `.env.example`). 12 test mới (api 82 test).
+  - web: chưa đăng nhập thì tự tạo khách (`useGuestStart`), khối tài khoản của khách, câu gợi ý theo kho mẫu, trang Tài liệu "của bạn" có giới hạn và mục Tài liệu mẫu, nhãn và mục menu kho mẫu ở trang Quản trị.
+  - Lỗi tìm và sửa khi thử: dòng gợi ý vùng tải lên vẫn ghi 100 MB với khách; thẻ tài liệu mẫu tràn ngang 13px trên điện thoại (ô lưới không co nhỏ hơn tên tệp dài, thêm `min-w-0`).
+  - Thử thật: bật kho mẫu cho "Cửa hàng thiết bị điện tử"; khách hỏi "Điện thoại nào pin lớn nhất?" trả lời đúng từ `bang-gia-dien-thoai-may-tinh-bang.xlsx`; tạo kho, nạp tệp giả lập, hỏi đúng từ tệp của mình; khách thứ hai không thấy kho, tệp; khách bị 403 ở Quản trị; đăng nhập admin từ trạng thái khách. Khách và kho thử đã xóa bằng chính hàm dọn (kho trên Google đã mất).
+  - Ghi nhận: cửa hàng "Thời Trang Mây", `nv_may`, `eval_bot` đã được admin xóa lúc 17/12 03:32 (nhật ký), nên `EVAL_USERNAME` trong `.env` không còn dùng được. Tài khoản hiện có: `admin14`, `minhhoang14`, `nvsale_1`.
+  - Còn lại: giới hạn số File Search store mỗi dự án chưa xác nhận; tài khoản thường tự đăng ký vẫn chỉ Chat tự do trong khi khách có cả Tài liệu; Tìm web ở gói miễn phí vẫn 429.
