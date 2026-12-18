@@ -94,7 +94,10 @@ async def build_me(principal: Principal | None) -> MeOut:
         csrf_token=principal.session.csrf_token,
         daily_used=used,
         daily_limit=usage.daily_limit(principal),
-        sample_questions=await guests.sample_questions() if principal.is_guest else [],
+        # Câu gợi ý viết theo kho mẫu: cho khách (hỏi kho mẫu) và người của chính cửa hàng mẫu
+        sample_questions=await guests.sample_questions()
+        if principal.is_guest or (principal.workspace and principal.workspace.is_demo)
+        else [],
         guest=guest_info() if principal.is_guest else None,
     )
 

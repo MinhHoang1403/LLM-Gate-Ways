@@ -12,14 +12,6 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/lib/auth'
 import { usePreferences } from '@/lib/preferences'
 
-/** Câu hỏi mẫu lấy từ tài liệu mẫu trong tai-lieu-shop/. */
-const SAMPLE_QUESTIONS = [
-  'Mua hàng bao lâu thì còn được đổi trả?',
-  'Đơn bao nhiêu tiền thì được miễn phí giao hàng?',
-  'Cao 1m65, nặng 55kg thì mặc size áo nào?',
-  'Áo giảm giá 30% có đổi được không?',
-]
-
 /** Lời giới thiệu theo người dùng và chế độ. */
 function intro(isGuest: boolean, docsAvailable: boolean, mode: string): string {
   if (!docsAvailable)
@@ -35,8 +27,9 @@ function Welcome() {
   const me = useMe().data
   const docsAvailable = !!me?.workspace
   const isGuest = me?.user?.role === 'guest'
-  // Khách hỏi kho mẫu nên dùng câu gợi ý theo kho mẫu (GUEST_SAMPLE_QUESTIONS trong .env)
-  const questions = isGuest ? (me?.sample_questions ?? []) : SAMPLE_QUESTIONS
+  // Câu gợi ý theo kho mẫu (GUEST_SAMPLE_QUESTIONS trong .env); api chỉ trả cho khách và người
+  // thuộc cửa hàng mẫu, cửa hàng khác không có tài liệu đó nên không hiện câu gợi ý
+  const questions = me?.sample_questions ?? []
   return (
     <div className="flex flex-1 flex-col justify-center gap-8 pb-12">
       <div className="flex flex-col gap-2">
@@ -47,7 +40,7 @@ function Welcome() {
           {intro(isGuest, docsAvailable, mode)}
         </p>
       </div>
-      {docsAvailable && mode === 'docs' && (
+      {docsAvailable && mode === 'docs' && questions.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           {questions.map((q) => (
             <ThreadPrimitive.Suggestion

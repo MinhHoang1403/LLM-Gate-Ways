@@ -15,9 +15,13 @@ Việc của file này:
 bảng (OwnerSession) và chỉ trả tên kho hay con số, không trả dữ liệu riêng của ai.
 """
 
+import asyncio
 import logging
 import secrets
 import uuid
+import weakref
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -104,6 +108,28 @@ async def sample_questions() -> list[str]:
 
 
 # --- Giới hạn ---
+
+# Khóa theo vòng lặp sự kiện (asyncio.Lock gắn với vòng lặp tạo ra nó; test mỗi lần một vòng lặp)
+_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+@asynccontextmanager
+async def limit_guard(principal: Principal) -> AsyncIterator[None]:
+    """Bọc "kiểm giới hạn rồi ghi" của khách để không bị chen ngang: giao diện gửi nhiều tệp song
+    song, không khóa thì mọi yêu cầu cùng đếm thấy số cũ và cùng lọt qua giới hạn.
+    Khóa trong bộ nhớ đủ vì api chạy một tiến trình (uvicorn không có --workers, api/Dockerfile);
+    chạy nhiều tiến trình thì phải đổi sang khóa của Postgres."""
+    if not principal.is_guest:
+        yield
+        return
+    loop = asyncio.get_running_loop()
+    lock = _LOCKS.get(loop)
+    if lock is None:
+        lock = _LOCKS[loop] = asyncio.Lock()
+    async with lock:
+        yield
 
 
 async def check_daily_total() -> None:

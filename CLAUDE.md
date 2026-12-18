@@ -133,6 +133,7 @@ Trạng thái: ✅ xong · 🔄 đang làm · ⬜ chưa làm. Cập nhật sau m
 | – | Quản lý kho trên giao diện (phần 1 của hướng nhúng vào website) | ✅ | core 27 test, api 29 test; thử thật: tạo kho, nạp, hỏi, tắt, đổi tên, xóa. Phần 2–4 (đăng nhập, widget, máy chủ) chưa làm |
 | – | Đăng nhập, workspace, phân quyền (phần 2) | ✅ | api 70 test, ruff, tsc, eslint sạch; RLS kiểm trên Postgres thật; hai cửa hàng gọi Gemini thật không lẫn tài liệu; thử trên trình duyệt mọi vai và điện thoại. Phần 3–4 (widget, máy chủ + HTTPS) chưa làm |
 | – | Khách dùng thử (cho nhà tuyển dụng thử khi deploy) | ✅ | api 82 test, ruff, tsc, eslint sạch; thử thật: khách tự tạo, hỏi kho mẫu, nạp tệp riêng và hỏi, hai khách cách ly, trang Quản trị ẩn khách, điện thoại |
+| – | Rà soát lần ba sau khi có khách dùng thử | ✅ | core 27, api 86 test; clippy, ruff, tsc, eslint, build sạch; thử thật trên Docker và trình duyệt |
 
 ### Điểm chưa xác nhận (kế hoạch mục 6.6)
 
@@ -240,3 +241,10 @@ Ghi ngắn mỗi phần việc: ngày, đã làm gì, quyết định gì, lỗi
   - Thử thật: bật kho mẫu cho "Cửa hàng thiết bị điện tử"; khách hỏi "Điện thoại nào pin lớn nhất?" trả lời đúng từ `bang-gia-dien-thoai-may-tinh-bang.xlsx`; tạo kho, nạp tệp giả lập, hỏi đúng từ tệp của mình; khách thứ hai không thấy kho, tệp; khách bị 403 ở Quản trị; đăng nhập admin từ trạng thái khách. Khách và kho thử đã xóa bằng chính hàm dọn (kho trên Google đã mất).
   - Ghi nhận: cửa hàng "Thời Trang Mây", `nv_may`, `eval_bot` đã được admin xóa lúc 17/12 03:32 (nhật ký), nên `EVAL_USERNAME` trong `.env` không còn dùng được. Tài khoản hiện có: `admin14`, `minhhoang14`, `nvsale_1`.
   - Còn lại: giới hạn số File Search store mỗi dự án chưa xác nhận; tài khoản thường tự đăng ký vẫn chỉ Chat tự do trong khi khách có cả Tài liệu; Tìm web ở gói miễn phí vẫn 429.
+- **18/12/2026** · Rà soát lần ba (đọc lại phần khách dùng thử, đăng nhập, tài liệu, giao diện; chạy toàn bộ kiểm tra; thử thật). Lỗi tìm thấy và đã sửa, mỗi lỗi có test tái hiện (bỏ bản sửa thì test đỏ):
+  - Vượt giới hạn của khách khi gửi song song: giao diện gửi nhiều tệp cùng lúc, mọi yêu cầu cùng đếm thấy số cũ (6 tệp lọt qua giới hạn 2; tạo kho cũng vậy). Nay "kiểm rồi ghi" chạy trong khóa `guests.limit_guard` (một tiến trình api nên khóa trong bộ nhớ đủ). Thử thật qua Caddy: 7 tệp cùng lúc → nhận 5, từ chối 2.
+  - Nhật ký quản trị bị khách làm ngập (mỗi kho, mỗi tệp của khách một dòng): `audit` bỏ qua khách. Xóa 2 dòng cũ của khách thử.
+  - Câu gợi ý của nhân viên viết cứng theo "Thời Trang Mây" (cửa hàng đã xóa) nên nhân viên điện máy bấm vào chỉ nhận "không có": bỏ danh sách viết cứng; api trả `GUEST_SAMPLE_QUESTIONS` cho khách và người thuộc cửa hàng mẫu.
+  - web: khách được tạo trong lúc mở trang mà phiên mất sau đó (bị dọn, hết hạn) thì trang quay vòng "đang tải" mãi. Thử thật: xóa khách khi trang đang mở → trang tự tạo khách mới.
+  - Tài liệu: README (khách, giới hạn khi deploy sau proxy khác, cách dựng lại cửa hàng để chạy bộ đo vì "Thời Trang Mây" và `eval_bot` đã bị xóa), kế hoạch MVP 8.3, kế hoạch phân quyền mục 12, PRODUCT.md.
+  - Còn lại: giới hạn số câu mỗi người chưa khóa khi gửi nhiều câu song song nên có thể vượt nhẹ (có từ trước, mọi vai; chưa đo); bộ đo độ chính xác chưa chạy được tới khi dựng lại cửa hàng thời trang.

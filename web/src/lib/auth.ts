@@ -63,6 +63,13 @@ export function useGuestStart(me: Me | undefined): { pending: boolean; error: st
   const started = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const needed = !!me && !me.user && me.allow_guests && error === null
+  const hasUser = !!me?.user
+
+  // Đang là người dùng (kể cả khách vừa tạo): cho tạo khách mới nếu phiên này mất sau đó
+  // (khách bị dọn, phiên hết hạn). Không mở lại thì trang quay vòng "đang tải" mãi.
+  useEffect(() => {
+    if (hasUser) started.current = false
+  }, [hasUser])
 
   useEffect(() => {
     if (!needed || started.current) return

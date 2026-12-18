@@ -33,7 +33,8 @@ async def fake_google(monkeypatch, deleted: list[str] | None = None):
         return f"fileSearchStores/khach-{count['n']}"
 
     async def upload(*_args):
-        return "fileSearchStores/khach-1/documents/d1"
+        count["doc"] = count.get("doc", 0) + 1
+        return f"fileSearchStores/khach-1/documents/d{count['doc']}"
 
     async def delete_store(name):
         if deleted is not None:
@@ -225,3 +226,54 @@ async def test_cleanup_removes_only_idle_guests_with_google_stores(monkeypatch):
         workspaces = (await s.scalars(select(Workspace.name))).all()
     assert len(left) == 1 and left[0] != old_me["user"]["username"]
     assert old_me["workspace"]["name"] not in workspaces
+
+
+async def test_parallel_uploads_cannot_pass_file_limit(anon, monkeypatch):
+    """Thả nhiều tệp cùng lúc (giao diện gửi song song): không được vượt số tệp của khách."""
+    import asyncio
+
+    await fake_google(monkeypatch)
+    monkeypatch.setattr(get_settings(), "guest_max_files", 2)
+    await start_guest(anon)
+    await anon.post("/api/stores", json={"display_name": "Kho"})
+    codes = await asyncio.gather(*(anon.post("/api/documents", files=FILE) for _ in range(6)))
+    assert sorted(r.status_code for r in codes) == [202, 202, 400, 400, 400, 400]
+
+
+async def test_guest_actions_stay_out_of_audit_log(anon, monkeypatch):
+    """Khách tự thao tác trong cửa hàng thử của mình: không làm ngập nhật ký của admin."""
+    await fake_google(monkeypatch)
+    await start_guest(anon)
+    await anon.post("/api/stores", json={"display_name": "Kho"})
+    await anon.post("/api/documents", files=FILE)
+    async with SessionLocal() as s:
+        from app.models import AuditLog
+
+        assert (await s.scalars(select(AuditLog))).all() == []
+
+
+async def test_parallel_store_creation_cannot_pass_store_limit(anon, monkeypatch):
+    import asyncio
+
+    await fake_google(monkeypatch)
+    monkeypatch.setattr(get_settings(), "guest_max_stores", 1)
+    await start_guest(anon)
+    codes = await asyncio.gather(
+        *(anon.post("/api/stores", json={"display_name": f"Kho {i}"}) for i in range(4))
+    )
+    assert sorted(r.status_code for r in codes) == [201, 400, 400, 400]
+
+
+async def test_sample_questions_only_for_guests_and_demo_shop(monkeypatch):
+    """Câu gợi ý viết theo kho mẫu: nhân viên cửa hàng khác bấm vào chỉ nhận "không có"."""
+    monkeypatch.setattr(get_settings(), "guest_sample_questions", "Câu mẫu")
+    demo = await make_workspace("Cửa hàng mẫu")
+    other = await make_workspace("Cửa hàng khác")
+    async with SessionLocal() as s:
+        await s.execute(update(Workspace).where(Workspace.id == demo).values(is_demo=True))
+        await s.commit()
+    await make_user("nv_mau", demo)
+    await make_user("nv_khac", other)
+    async with new_client() as a, new_client() as b:
+        assert (await login(a, "nv_mau"))["sample_questions"] == ["Câu mẫu"]
+        assert (await login(b, "nv_khac"))["sample_questions"] == []

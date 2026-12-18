@@ -89,16 +89,19 @@ async def create_store(body: StoreCreate, principal: WorkspaceUser, session: Sco
     display_name = body.display_name.strip()
     if not display_name:
         raise HTTPException(status_code=400, detail="Tên kho trống.")
-    await guests.check_new_store(session, principal)
-    try:
-        name = await file_search.create_store(display_name)
-    except Exception as e:
-        logger.exception("tạo kho trên Google thất bại")
-        raise HTTPException(status_code=502, detail=f"Không tạo được kho: {GOOGLE_ERROR}") from e
-    store = Store(name=name, display_name=display_name, workspace_id=principal.workspace_id)
-    session.add(store)
-    audit(session, principal, "tao_kho", display_name, principal.workspace)
-    await session.commit()
+    async with guests.limit_guard(principal):
+        await guests.check_new_store(session, principal)
+        try:
+            name = await file_search.create_store(display_name)
+        except Exception as e:
+            logger.exception("tạo kho trên Google thất bại")
+            raise HTTPException(
+                status_code=502, detail=f"Không tạo được kho: {GOOGLE_ERROR}"
+            ) from e
+        store = Store(name=name, display_name=display_name, workspace_id=principal.workspace_id)
+        session.add(store)
+        audit(session, principal, "tao_kho", display_name, principal.workspace)
+        await session.commit()
     return store
 
 

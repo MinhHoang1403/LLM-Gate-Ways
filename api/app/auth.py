@@ -289,7 +289,11 @@ def audit(
     workspace: Workspace | None = None,
     **detail: Any,
 ) -> None:
-    """Thêm một dòng nhật ký vào session (commit cùng thay đổi). Không ghi mật khẩu hay mã phiên."""
+    """Thêm một dòng nhật ký vào session (commit cùng thay đổi). Không ghi mật khẩu hay mã phiên.
+    Khách dùng thử chỉ thao tác trong cửa hàng thử của mình (tự xóa sau vài ngày): không ghi, kẻo
+    nhiều khách làm ngập nhật ký của admin chính."""
+    if actor is not None and actor.is_guest:
+        return
     db.add(
         AuditLog(
             actor_id=actor.user.id if actor else None,

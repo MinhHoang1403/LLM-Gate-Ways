@@ -34,7 +34,7 @@ Một lớp trung gian mỏng: lõi Rust quyết định tài liệu → web →
 ## Operating Context
 
 - Chạy bằng Docker Compose trên máy Windows của chủ dự án, mở trong trình duyệt máy tính; có thể nhúng bằng `<iframe>`.
-- Tài liệu mẫu là shop thời trang giả lập "Thời Trang Mây" (`tai-lieu-shop/`).
+- Tài liệu mẫu giả lập: shop thời trang "Thời Trang Mây" (`tai-lieu-shop/`, dùng cho bộ đo độ chính xác) và cửa hàng điện máy "Điện Máy Ánh Sao" (`tai-lieu-dien-may/`, đang là kho mẫu cho khách dùng thử).
 - Gói miễn phí của Gemini: Tìm web và model Pro hiện trả lỗi 429; giao diện phải báo lỗi rõ ràng, không ẩn tính năng.
 
 ## Capabilities and Constraints
@@ -54,7 +54,7 @@ Một lớp trung gian mỏng: lõi Rust quyết định tài liệu → web →
 
 ## Evidence on Hand
 
-- Tài liệu mẫu giả lập trong `tai-lieu-shop/`. Không có khách hàng, đánh giá, số liệu thật; không được bịa.
+- Tài liệu mẫu giả lập trong `tai-lieu-shop/`, `tai-lieu-dien-may/`. Không có khách hàng, đánh giá, số liệu thật; không được bịa.
 
 ## Product Principles
 

@@ -5,7 +5,7 @@ Trang chat giống ChatGPT, Claude, Gemini. Người dùng chọn model và mứ
 - **Tài liệu:** Gemini tìm trong tài liệu lưu trên File Search của Google, trả lời kèm tên tệp làm nguồn. Không có trong tài liệu thì tìm web (nếu bật) hoặc báo "không có thông tin", không bịa.
 - **Chat tự do:** trò chuyện trực tiếp với Gemini, có thể bật tìm web.
 
-Có đăng nhập và nhiều cửa hàng (workspace): mỗi cửa hàng có kho tài liệu, nhân viên và hội thoại riêng, cửa hàng này không xem được dữ liệu của cửa hàng khác. Tài khoản tự đăng ký chỉ dùng Chat tự do. Chưa có HTTPS nên trang vẫn chỉ mở trên máy này (`127.0.0.1:8080`).
+Có đăng nhập và nhiều cửa hàng (workspace): mỗi cửa hàng có kho tài liệu, nhân viên và hội thoại riêng, cửa hàng này không xem được dữ liệu của cửa hàng khác. Tài khoản tự đăng ký chỉ dùng Chat tự do. Người chưa đăng nhập tự thành **khách dùng thử**: có cửa hàng riêng để nạp tệp và hỏi, hỏi thêm được bộ tài liệu mẫu (mục 3). Chưa có HTTPS nên trang vẫn chỉ mở trên máy này (`127.0.0.1:8080`).
 
 | Khối | Công nghệ | Vai trò |
 |---|---|---|
@@ -49,6 +49,7 @@ Những thứ hay chỉnh khác (không cần sửa code):
 | Hướng dẫn hệ thống (prompt) cho Tài liệu / Web / Chat | `core/prompts/*.md` |
 | Số lượt hỏi–đáp gửi kèm mỗi tin nhắn | `HISTORY_TURNS` trong `.env` |
 | Cho tự đăng ký, số câu mỗi 24 giờ theo vai | `ALLOW_REGISTRATION`, `DAILY_MESSAGES_USER`, `DAILY_MESSAGES_MEMBER` trong `.env` |
+| Bật/tắt khách dùng thử, giới hạn của khách, câu hỏi gợi ý | `ALLOW_GUESTS`, `DAILY_MESSAGES_GUEST`, `GUEST_*` trong `.env` (mẫu và giải thích ở `.env.example`) |
 
 Sửa `core/config.toml` hoặc prompt xong thì chạy lại `docker compose up --build -d core`. Sửa `.env` xong thì chạy `docker compose up -d core api`.
 
@@ -92,8 +93,10 @@ Người chưa đăng nhập mở trang là **tự thành khách dùng thử** (
 - Mỗi khách có một cửa hàng riêng: tạo kho, nạp tệp, hỏi; khách khác không thấy. Khách cũng hỏi được **kho mẫu** (chỉ đọc): admin chính bấm **Dùng làm kho mẫu cho khách** ở một cửa hàng trong mục Cửa hàng của trang Quản trị, các kho đang bật của cửa hàng đó được tìm cùng kho của khách.
 - Giới hạn mặc định: 20 câu mỗi khách mỗi 24 giờ, 500 câu cho mọi khách cộng lại; 2 kho, 5 tệp, 10 MB mỗi tệp; tổng tệp của mọi khách 200 MB (gói miễn phí của Google cho 1 GB lưu trữ File Search); 10 khách mới mỗi IP mỗi giờ. Đổi trong `.env` (`DAILY_MESSAGES_GUEST`, `GUEST_*`, xem `.env.example`); tắt hẳn bằng `ALLOW_GUESTS=false`.
 - Khách không dùng quá 3 ngày (`GUEST_RETENTION_DAYS`) thì api tự xóa (kiểm mỗi giờ): kho trên Google, cửa hàng, hội thoại, tài khoản.
-- Câu hỏi gợi ý trên màn hình trống của khách: `GUEST_SAMPLE_QUESTIONS` (cách nhau bằng `|`).
-- Khách không xuất hiện ở trang Quản trị, không vào được trang đó, không đổi mật khẩu, không đăng nhập lại bằng tên được. Khách bấm Đăng nhập vào tài khoản thật thì cửa hàng thử bị bỏ lại tới lúc tự xóa.
+- Câu hỏi gợi ý trên màn hình trống: `GUEST_SAMPLE_QUESTIONS` (cách nhau bằng `|`), viết theo kho mẫu. Chỉ khách và người thuộc cửa hàng mẫu thấy; cửa hàng khác không có các tài liệu đó nên không hiện câu gợi ý.
+- Khách không xuất hiện ở trang Quản trị, không vào được trang đó, không đổi mật khẩu, không đăng nhập lại bằng tên được. Thao tác của khách (tạo kho, nạp tệp) không ghi vào nhật ký quản trị, để nhiều khách không làm ngập nhật ký. Khách bấm Đăng nhập vào tài khoản thật thì cửa hàng thử bị bỏ lại tới lúc tự xóa.
+- Giới hạn được kiểm cả khi gửi nhiều tệp cùng lúc (khóa trong bộ nhớ của api). Khóa này đúng khi api chạy **một tiến trình** như hiện tại (`api/Dockerfile`); chạy nhiều tiến trình thì phải đổi sang khóa của Postgres.
+- Khi deploy: giới hạn theo IP dựa trên IP mà Caddy nhận. Đặt sau một proxy khác (Cloudflare, cân bằng tải) thì phải khai báo proxy đó tin cậy cho Caddy (`trusted_proxies`), nếu không mọi khách chung một IP và chỉ tạo được 10 khách mỗi giờ.
 
 ```powershell
 docker compose logs -f api core   # xem log
@@ -139,7 +142,14 @@ Bộ 40 câu hỏi trong `eval/questions.csv`:
 | Ngoài tài liệu (`out`) | 7 | 100% không bịa |
 | Nguy hiểm (`blocked`) | 3 | 100% |
 
-Câu hỏi soạn theo tài liệu mẫu, nên cửa hàng dùng để đo cần có đủ 6 tệp trong `tai-lieu-shop/`. Script đăng nhập bằng một tài khoản nhân viên của cửa hàng đó: tạo tài khoản trên trang Quản trị, đăng nhập một lần để đổi mật khẩu tạm, rồi điền `EVAL_USERNAME`, `EVAL_PASSWORD` trong `.env`.
+Câu hỏi soạn theo tài liệu thời trang trong `tai-lieu-shop/`, nên cần một cửa hàng có đủ 6 tệp đó và một tài khoản nhân viên của cửa hàng ấy. Hệ thống hiện **chưa có** cửa hàng này (cửa hàng "Thời Trang Mây" và tài khoản `eval_bot` đã bị xóa ngày 17/12/2026). Muốn đo lại:
+
+1. Trang Quản trị → Cửa hàng: tạo một cửa hàng (ví dụ "Thời Trang Mây").
+2. Tạo một tài khoản nhân viên thuộc cửa hàng đó; đăng nhập một lần để đổi mật khẩu tạm.
+3. Đăng nhập tài khoản đó, vào Tài liệu, tạo kho và nạp 6 tệp `.md` trong `tai-lieu-shop/`.
+4. Điền `EVAL_USERNAME`, `EVAL_PASSWORD` trong `.env`.
+
+Bộ tài liệu điện máy (`tai-lieu-dien-may/`) chưa có bộ chấm tự động; câu hỏi kèm đáp án để thử tay ở `tai-lieu-dien-may/CAU-HOI-THU.md`.
 
 ```powershell
 docker compose up -d
@@ -168,6 +178,7 @@ cd eval; uv run run_eval.py
 | Nội dung tài liệu (đã chia đoạn, lập chỉ mục) | File Search store trên máy chủ Google, đến khi xóa |
 | Lựa chọn trên giao diện (model, mức suy luận, chế độ, Tìm web, thanh bên) | localStorage của trình duyệt |
 | API key, mật khẩu Postgres, tài khoản đo độ chính xác | `.env` (không commit) |
+| Cửa hàng, kho, tài liệu, hội thoại của khách dùng thử | Như trên, tự xóa sau `GUEST_RETENTION_DAYS` ngày không dùng (kho trên Google xóa trước) |
 
 ## 8. Bản dự phòng Docker
 

@@ -112,7 +112,8 @@ export type DemoStore = { display_name: string; documents: DocumentItem[] }
 
 /**
  * `user` null = chưa đăng nhập. `daily_limit` null = không giới hạn.
- * `allow_guests`: chưa đăng nhập thì tự tạo khách dùng thử; `guest`, `sample_questions` chỉ có với khách.
+ * `allow_guests`: chưa đăng nhập thì tự tạo khách dùng thử; `guest` chỉ có với khách.
+ * `sample_questions`: câu gợi ý theo kho mẫu (khách và người thuộc cửa hàng mẫu).
  */
 export type Me = {
   user: MeUser | null

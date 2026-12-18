@@ -93,18 +93,19 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="File trống.")
     if len(content) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="File lớn hơn 100 MB.")
-    await guests.check_upload(session, principal, len(content))
-    doc = Document(
-        display_name=filename,
-        topic=(topic or "").strip() or None,
-        store=target,
-        workspace_id=principal.workspace_id,
-        size_bytes=len(content),
-        status="processing",
-    )
-    session.add(doc)
-    audit(session, principal, "nap_tai_lieu", doc.display_name, principal.workspace)
-    await session.commit()
+    async with guests.limit_guard(principal):
+        await guests.check_upload(session, principal, len(content))
+        doc = Document(
+            display_name=filename,
+            topic=(topic or "").strip() or None,
+            store=target,
+            workspace_id=principal.workspace_id,
+            size_bytes=len(content),
+            status="processing",
+        )
+        session.add(doc)
+        audit(session, principal, "nap_tai_lieu", doc.display_name, principal.workspace)
+        await session.commit()
     background.add_task(process_upload, doc.id, content)
     return doc
 

@@ -306,7 +306,9 @@ Khác bản thiết kế:
 - **Kho mẫu:** `workspaces.is_demo` (admin chính bật ở mục Cửa hàng). Ở chế độ Tài liệu, api gửi cho core các kho đang bật của khách cộng các kho đang bật của cửa hàng mẫu. Chỉ khách có thêm kho mẫu; nhân viên cửa hàng vẫn chỉ tìm kho của mình. `GET /api/documents/demo` cho khách xem danh sách tệp mẫu.
 - **Giới hạn** (`.env`, mặc định ở `api/app/config.py`): số câu mỗi khách và trần chung của mọi khách (đếm trong `usage_events`), số kho, số tệp, MB mỗi tệp, tổng MB của mọi khách (giữ dưới 1 GB lưu trữ miễn phí của File Search), số khách mới mỗi IP mỗi giờ.
 - **Tự dọn:** api chạy nền mỗi giờ (lần đầu lúc khởi động), xóa khách có phiên dùng gần nhất cũ hơn `GUEST_RETENTION_DAYS`: kho trên Google trước, lỗi thì để lần sau; rồi cửa hàng (khóa ngoại xóa kho, tài liệu, hội thoại) và tài khoản.
-- **Trang Quản trị** không liệt kê khách và cửa hàng của khách, không sửa được chúng (404).
+- **Trang Quản trị** không liệt kê khách và cửa hàng của khách, không sửa được chúng (404). Thao tác của khách không ghi nhật ký quản trị (`audit` bỏ qua khách), để nhiều khách không làm ngập nhật ký.
+- **Gửi song song:** "kiểm giới hạn rồi ghi" (tạo kho, nạp tệp) của khách chạy trong một khóa (`guests.limit_guard`), vì giao diện gửi nhiều tệp cùng lúc và không khóa thì mọi yêu cầu cùng lọt qua giới hạn (rà soát 18/12 tìm ra: 6 tệp song song lọt qua giới hạn 2). Khóa trong bộ nhớ, đúng khi api chạy một tiến trình.
+- **Câu hỏi gợi ý** (`GUEST_SAMPLE_QUESTIONS`) viết theo kho mẫu: api trả cho khách và người thuộc cửa hàng mẫu, cửa hàng khác không có.
 - **Chưa xác nhận:** tài liệu Google không ghi giới hạn số File Search store mỗi dự án; trần `GUEST_TOTAL_MB` và tự dọn giữ số kho nhỏ.
 - **Khác:** tài khoản thường tự đăng ký vẫn chỉ Chat tự do, trong khi khách có cả chế độ Tài liệu.
 

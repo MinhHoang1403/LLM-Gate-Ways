@@ -459,6 +459,8 @@ uv add --dev pytest pytest-asyncio ruff
 
 MVP không có xác thực: mọi route `/api/*` gọi thẳng được (chỉ trong máy mình, xem 1.1).
 
+**Đã đổi sau MVP:** có đăng nhập, cửa hàng và phân quyền; mọi route dưới đây kiểm phiên và chỉ thấy dữ liệu của cửa hàng đang làm việc. Route `/api/auth/*` (gồm `POST /api/auth/guest` tạo khách dùng thử), `/api/admin/*`, `GET /api/documents/demo` (tài liệu mẫu cho khách) ghi ở `docs/ke-hoach-dang-nhap-phan-quyen.md` (mục 4, 12).
+
 | Route | Việc |
 |---|---|
 | `GET /api/models` | Lấy từ core `GET /models` |

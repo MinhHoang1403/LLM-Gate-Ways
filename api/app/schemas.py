@@ -194,7 +194,7 @@ class MeOut(BaseModel):
     daily_limit: int | None = None
     # Chưa đăng nhập thì giao diện tự tạo khách dùng thử (POST /api/auth/guest)
     allow_guests: bool = True
-    # Câu hỏi gợi ý trên màn hình trống của khách
+    # Câu hỏi gợi ý trên màn hình trống (theo kho mẫu): khách và người thuộc cửa hàng mẫu
     sample_questions: list[str] = []
     guest: GuestInfo | None = None
 
