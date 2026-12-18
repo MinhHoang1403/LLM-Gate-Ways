@@ -1,6 +1,7 @@
 """Route đăng ký, đăng nhập, đăng xuất, đổi mật khẩu.
 
 GET  /api/auth/me          người đang đăng nhập (user None nếu chưa), mã chống CSRF, giới hạn câu
+POST /api/auth/guest       chưa đăng nhập: tạo khách dùng thử (cửa hàng riêng) và vào luôn
 POST /api/auth/register    tự đăng ký tài khoản thường rồi đăng nhập luôn
 POST /api/auth/login       đăng nhập {username, password, remember}
 POST /api/auth/logout      đăng xuất (xóa phiên trên máy chủ)
@@ -37,6 +38,7 @@ from app.passwords import hash_password, password_problem, verify_or_dummy, veri
 from app.rate_limit import SlidingWindow
 from app.schemas import (
     ActiveWorkspaceIn,
+    GuestInfo,
     LoginIn,
     MeOut,
     MeUser,
@@ -44,13 +46,14 @@ from app.schemas import (
     RegisterIn,
     WorkspaceRef,
 )
-from app.services import usage
+from app.services import guests, usage
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 _settings = get_settings()
 LOGIN_FAILURES = SlidingWindow(_settings.login_failures_per_ip_hour, 3600)
 REGISTRATIONS = SlidingWindow(_settings.registrations_per_ip_hour, 3600)
+GUESTS = SlidingWindow(_settings.guests_per_ip_hour, 3600)
 
 LOGIN_FAILED = (
     "Tên đăng nhập hoặc mật khẩu không đúng. "
@@ -69,6 +72,7 @@ async def build_me(principal: Principal | None) -> MeOut:
     base = {
         "allow_registration": settings.allow_registration,
         "password_min_length": settings.password_min_length,
+        "allow_guests": settings.allow_guests,
     }
     if principal is None:
         return MeOut(**base)
@@ -90,6 +94,18 @@ async def build_me(principal: Principal | None) -> MeOut:
         csrf_token=principal.session.csrf_token,
         daily_used=used,
         daily_limit=usage.daily_limit(principal),
+        sample_questions=await guests.sample_questions() if principal.is_guest else [],
+        guest=guest_info() if principal.is_guest else None,
+    )
+
+
+def guest_info() -> GuestInfo:
+    settings = get_settings()
+    return GuestInfo(
+        retention_days=settings.guest_retention_days,
+        max_stores=settings.guest_max_stores,
+        max_files=settings.guest_max_files,
+        max_file_mb=settings.guest_max_file_mb,
     )
 
 
@@ -106,6 +122,26 @@ async def principal_after_login(db, user: User, row: UserSession) -> Principal:
 @router.get("/me", response_model=MeOut)
 async def me(principal: OptionalUser):
     return await build_me(principal)
+
+
+@router.post("/guest", response_model=MeOut, status_code=201)
+async def start_guest(
+    request: Request, response: Response, db: SessionDep, principal: OptionalUser
+):
+    """Người chưa đăng nhập bắt đầu dùng thử: tạo khách với cửa hàng riêng, phiên dài như "Ghi nhớ"
+    để quay lại vẫn thấy tài liệu của mình (tới khi bị dọn vì lâu không dùng)."""
+    if principal is not None:
+        return await build_me(principal)
+    if not get_settings().allow_guests:
+        raise HTTPException(status_code=403, detail="Hệ thống đang tắt chế độ dùng thử.")
+    ip = client_ip(request)
+    if GUESTS.blocked(ip):
+        raise HTTPException(status_code=429, detail=TOO_MANY)
+    GUESTS.hit(ip)
+    user = await guests.create_guest(db)
+    row = await start_session(db, user, True, response)
+    await db.commit()
+    return await build_me(await principal_after_login(db, user, row))
 
 
 @router.post("/register", response_model=MeOut, status_code=201)
@@ -149,6 +185,9 @@ async def login(body: LoginIn, request: Request, response: Response, db: Session
     now = utcnow()
     ok = verify_or_dummy(body.password, user.password_hash if user else None)
     locked = user is not None and user.locked_until is not None and aware(user.locked_until) > now
+    # Khách dùng thử không đăng nhập lại được (không có mật khẩu dùng được)
+    if user is not None and user.is_guest:
+        ok = False
     if not ok or locked or (user is not None and not user.is_active):
         LOGIN_FAILURES.hit(ip)
         if user is not None and not ok and not locked:
@@ -210,7 +249,7 @@ async def choose_workspace(body: ActiveWorkspaceIn, principal: CurrentUser, db: 
     workspace = None
     if body.workspace_id is not None:
         workspace = await db.get(Workspace, body.workspace_id)
-        if workspace is None:
+        if workspace is None or workspace.is_guest:
             raise HTTPException(status_code=404, detail="Không tìm thấy workspace.")
     row = principal.session
     row.active_workspace_id = workspace.id if workspace else None

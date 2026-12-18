@@ -10,7 +10,8 @@ POST   /api/conversations/{id}/messages       gửi tin nhắn, nhận câu tr�
 Hội thoại là riêng của một người trong một workspace (None = Chat tự do của tài khoản chưa thuộc
 cửa hàng nào). Mọi truy vấn lọc theo người và workspace lấy từ phiên đăng nhập, session gắn phạm vi
 cho RLS; hội thoại của người khác trả 404 (docs/ke-hoach-dang-nhap-phan-quyen.md mục 3).
-Chế độ Tài liệu chỉ gửi cho lõi các kho của workspace đang làm việc (lớp 4).
+Chế độ Tài liệu chỉ gửi cho lõi các kho của workspace đang làm việc (lớp 4); khách dùng thử có
+thêm kho mẫu chỉ đọc (services/guests.py).
 
 Gửi tin nhắn: lưu câu hỏi → lấy lịch sử → gọi lõi Rust qua services/core_client.py
 → chuyển tiếp từng sự kiện SSE về trình duyệt → lưu câu trả lời, nguồn, token.
@@ -42,7 +43,7 @@ from app.schemas import (
     MessageOut,
     SendMessage,
 )
-from app.services import core_client, usage
+from app.services import core_client, guests, usage
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 
@@ -114,6 +115,8 @@ async def stream_guard(
                 status_code=429,
                 detail=f"Bạn đã hỏi đủ {limit} câu trong 24 giờ qua. Thử lại sau.",
             )
+    if principal.is_guest:
+        await guests.check_daily_total()
     return conversation_id
 
 
@@ -347,6 +350,9 @@ async def send_message(
         # Chỉ kho đang bật của workspace người hỏi: cửa hàng khác không bao giờ được tìm tới
         stores = await enabled_store_names(session, principal.workspace_id)
         await session.commit()
+    # Khách hỏi được cả kho mẫu (chỉ đọc) ngoài kho riêng của mình
+    if principal.is_guest:
+        stores += [s for s in await guests.demo_store_names() if s not in stores]
 
     assistant_id = uuid.uuid4()
     yield sse(

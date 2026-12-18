@@ -39,6 +39,8 @@ PLATFORM_ADMIN = "platform_admin"
 WORKSPACE_ADMIN = "workspace_admin"
 MEMBER = "member"
 USER = "user"
+# Khách dùng thử: toàn quyền trong cửa hàng riêng của mình, không vào được trang Quản trị
+GUEST = "guest"
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # Chỉ ghi lại lần dùng cuối khi đã cách lần trước ngần này, đỡ ghi cơ sở dữ liệu mỗi yêu cầu
@@ -65,6 +67,8 @@ def hash_token(token: str) -> str:
 def role_of(user: User) -> str:
     if user.is_platform_admin:
         return PLATFORM_ADMIN
+    if user.is_guest:
+        return GUEST
     if user.workspace_id is None:
         return USER
     return WORKSPACE_ADMIN if user.workspace_role == "admin" else MEMBER
@@ -87,7 +91,13 @@ class Principal:
 
     @property
     def is_admin(self) -> bool:
-        return self.role in (PLATFORM_ADMIN, WORKSPACE_ADMIN)
+        """Toàn quyền với kho, tài liệu của workspace đang làm việc. Khách là admin cửa hàng riêng
+        của mình; trang Quản trị (tài khoản, cửa hàng) kiểm vai riêng nên khách không vào được."""
+        return self.role in (PLATFORM_ADMIN, WORKSPACE_ADMIN, GUEST)
+
+    @property
+    def is_guest(self) -> bool:
+        return self.role == GUEST
 
     @property
     def scope(self) -> Scope:

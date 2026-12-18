@@ -232,6 +232,8 @@ Dùng **ui-ux-pro-max** khi thiết kế và **impeccable** (shape trước khi 
 
 Màn chat hiện lời chào và hai nút Đăng nhập / Đăng ký thay cho ô nhập, để người lạ không dùng hạn mức Gemini (mục 10).
 
+**Đổi ngày 18/12/2026** (chủ dự án yêu cầu, để nhà tuyển dụng thử được dự án khi deploy): người chưa đăng nhập tự thành **khách dùng thử**, xem mục 12. Màn hình chào chỉ còn hiện khi tắt chế độ dùng thử hoặc api từ chối tạo khách.
+
 ### 8.4. Trang Quản trị hệ thống (`/quan-tri`, chỉ admin thấy)
 
 - **Tài khoản:**
@@ -294,6 +296,19 @@ Khác bản thiết kế:
 - Postgres thật bằng tài khoản `llm_app`: không phải superuser, không BYPASSRLS; chưa đặt phạm vi thì không thấy dòng nào; ghi dòng sang workspace khác bị chặn; không đọc được `alembic_version`.
 - Gọi Gemini thật với hai cửa hàng, mỗi bên một kho riêng: hỏi từ cửa hàng này không trích file của cửa hàng kia.
 - Trình duyệt: khách, đăng ký (lỗi từng ô, tự đăng nhập), tài khoản thường chỉ Chat tự do, nhân viên hỏi tài liệu và không có Xóa kho, admin chính chọn workspace, tạo cửa hàng và tài khoản, cấp quyền admin, mật khẩu tạm bắt đổi, admin cửa hàng chỉ thấy người của mình, xóa cửa hàng phải gõ tên, điện thoại 375px.
+
+## 12. Khách dùng thử (18/12/2026)
+
+Đảo lại điểm "khách không chat" ở mục 10 theo yêu cầu chủ dự án. Chủ dự án chọn: mỗi khách một cửa hàng riêng, có kho mẫu chỉ đọc, giới hạn vừa phải, cho bật Tìm web như tài khoản thường.
+
+- **Mô hình:** `POST /api/auth/guest` tạo tài khoản `khach-xxxxxxxx` (`users.is_guest`, mật khẩu ngẫu nhiên không ai biết, không đăng nhập lại bằng tên được) và cửa hàng `Khách xxxxxxxx` (`workspaces.is_guest`), khách là admin cửa hàng đó; phiên dài như "Ghi nhớ". Mọi lớp tách dữ liệu ở mục 3 (lọc theo workspace, RLS, chỉ gửi kho của workspace cho Gemini) áp dụng y như cửa hàng thật, nên không cần đường đi riêng.
+- **Vai `guest`:** `is_admin` của cửa hàng mình (tạo, xóa kho), nhưng không vào được `/api/admin/*` (chỉ kiểm vai admin chính, admin cửa hàng), không đổi mật khẩu.
+- **Kho mẫu:** `workspaces.is_demo` (admin chính bật ở mục Cửa hàng). Ở chế độ Tài liệu, api gửi cho core các kho đang bật của khách cộng các kho đang bật của cửa hàng mẫu. Chỉ khách có thêm kho mẫu; nhân viên cửa hàng vẫn chỉ tìm kho của mình. `GET /api/documents/demo` cho khách xem danh sách tệp mẫu.
+- **Giới hạn** (`.env`, mặc định ở `api/app/config.py`): số câu mỗi khách và trần chung của mọi khách (đếm trong `usage_events`), số kho, số tệp, MB mỗi tệp, tổng MB của mọi khách (giữ dưới 1 GB lưu trữ miễn phí của File Search), số khách mới mỗi IP mỗi giờ.
+- **Tự dọn:** api chạy nền mỗi giờ (lần đầu lúc khởi động), xóa khách có phiên dùng gần nhất cũ hơn `GUEST_RETENTION_DAYS`: kho trên Google trước, lỗi thì để lần sau; rồi cửa hàng (khóa ngoại xóa kho, tài liệu, hội thoại) và tài khoản.
+- **Trang Quản trị** không liệt kê khách và cửa hàng của khách, không sửa được chúng (404).
+- **Chưa xác nhận:** tài liệu Google không ghi giới hạn số File Search store mỗi dự án; trần `GUEST_TOTAL_MB` và tự dọn giữ số kho nhỏ.
+- **Khác:** tài khoản thường tự đăng ký vẫn chỉ Chat tự do, trong khi khách có cả chế độ Tài liệu.
 
 ## Nguồn
 

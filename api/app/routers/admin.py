@@ -10,6 +10,7 @@ DELETE /api/admin/users/{id}              xóa tài khoản (chỉ admin chính)
 
 Workspace, kho chưa gán (chỉ admin chính):
 GET/POST /api/admin/workspaces, PATCH/DELETE /api/admin/workspaces/{id}?confirm_name=
+         (PATCH có is_demo: bật kho mẫu cho khách dùng thử)
 GET    /api/admin/stores/unassigned       kho có trên Google chưa thuộc workspace nào
 POST   /api/admin/stores/{id}/assign      gán kho (kèm tài liệu) cho một workspace
 DELETE /api/admin/stores/{id}             xóa kho chưa gán trên Google
@@ -143,7 +144,12 @@ async def leave_workspace(db: AsyncSession, user: User) -> None:
 async def list_users(
     actor: AnyAdmin, db: OwnerDep, q: str | None = None, workspace_id: uuid.UUID | None = None
 ):
-    stmt = select(User).order_by(User.is_platform_admin.desc(), User.created_at)
+    # Khách dùng thử tự tạo, tự xóa: không hiện trong danh sách quản trị
+    stmt = (
+        select(User)
+        .where(User.is_guest.is_(False))
+        .order_by(User.is_platform_admin.desc(), User.created_at)
+    )
     if actor.role != PLATFORM_ADMIN:
         stmt = stmt.where(User.workspace_id == actor.workspace_id)
     elif workspace_id is not None:
@@ -288,6 +294,7 @@ async def workspace_out(db: AsyncSession, ws: Workspace) -> WorkspaceOut:
         id=ws.id,
         name=ws.name,
         is_active=ws.is_active,
+        is_demo=ws.is_demo,
         member_count=await count(users),
         admin_count=await count(users.where(User.workspace_role == "admin")),
         store_count=await count(
@@ -302,7 +309,8 @@ async def workspace_out(db: AsyncSession, ws: Workspace) -> WorkspaceOut:
 
 async def get_workspace(db: AsyncSession, workspace_id: uuid.UUID) -> Workspace:
     ws = await db.get(Workspace, workspace_id)
-    if ws is None:
+    # Cửa hàng của khách dùng thử không quản trị được (tự xóa khi khách lâu không dùng)
+    if ws is None or ws.is_guest:
         raise HTTPException(status_code=404, detail=NOT_FOUND_WORKSPACE)
     return ws
 
@@ -316,7 +324,11 @@ async def name_taken(db: AsyncSession, name: str, except_id: uuid.UUID | None = 
 
 @router.get("/workspaces", response_model=list[WorkspaceOut])
 async def list_workspaces(_: PlatformAdmin, db: OwnerDep):
-    rows = (await db.scalars(select(Workspace).order_by(Workspace.created_at))).all()
+    rows = (
+        await db.scalars(
+            select(Workspace).where(Workspace.is_guest.is_(False)).order_by(Workspace.created_at)
+        )
+    ).all()
     return [await workspace_out(db, ws) for ws in rows]
 
 
@@ -348,6 +360,10 @@ async def update_workspace(
     if body.is_active is not None and body.is_active != ws.is_active:
         ws.is_active = body.is_active
         audit(db, actor, "mo_workspace" if body.is_active else "tam_dung_workspace", ws.name, ws)
+    if body.is_demo is not None and body.is_demo != ws.is_demo:
+        # Kho đang bật của cửa hàng mẫu: khách dùng thử hỏi được (chỉ đọc)
+        ws.is_demo = body.is_demo
+        audit(db, actor, "bat_kho_mau" if body.is_demo else "tat_kho_mau", ws.name, ws)
     await db.commit()
     return await workspace_out(db, ws)
 

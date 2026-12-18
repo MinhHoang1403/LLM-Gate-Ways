@@ -88,7 +88,7 @@ export type StoreItem = {
 
 // --- Đăng nhập, tài khoản, workspace (api/app/schemas.py) ---
 
-export type Role = 'platform_admin' | 'workspace_admin' | 'member' | 'user'
+export type Role = 'platform_admin' | 'workspace_admin' | 'member' | 'user' | 'guest'
 export type WorkspaceRef = { id: string; name: string }
 
 export type MeUser = {
@@ -99,7 +99,21 @@ export type MeUser = {
   must_change_password: boolean
 }
 
-/** `user` null = chưa đăng nhập. `daily_limit` null = không giới hạn. */
+/** Giới hạn của khách dùng thử (api/app/schemas.py, GuestInfo). */
+export type GuestInfo = {
+  retention_days: number
+  max_stores: number
+  max_files: number
+  max_file_mb: number
+}
+
+/** Kho mẫu chỉ đọc khách hỏi được (api/app/schemas.py, DemoStoreOut). */
+export type DemoStore = { display_name: string; documents: DocumentItem[] }
+
+/**
+ * `user` null = chưa đăng nhập. `daily_limit` null = không giới hạn.
+ * `allow_guests`: chưa đăng nhập thì tự tạo khách dùng thử; `guest`, `sample_questions` chỉ có với khách.
+ */
 export type Me = {
   user: MeUser | null
   workspace: WorkspaceRef | null
@@ -109,6 +123,9 @@ export type Me = {
   password_min_length: number
   daily_used: number
   daily_limit: number | null
+  allow_guests: boolean
+  sample_questions: string[]
+  guest: GuestInfo | null
 }
 
 export type UserItem = {
@@ -136,6 +153,8 @@ export type WorkspaceItem = {
   id: string
   name: string
   is_active: boolean
+  /** Cửa hàng mẫu: khách dùng thử hỏi được các kho đang bật của nó (chỉ đọc) */
+  is_demo: boolean
   member_count: number
   admin_count: number
   store_count: number
@@ -265,6 +284,7 @@ export const api = {
     remember: boolean
   }) => request<Me>('/api/auth/register', { method: 'POST', ...json(body) }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  startGuest: () => request<Me>('/api/auth/guest', { method: 'POST' }),
   changePassword: (current_password: string, new_password: string) =>
     request<Me>('/api/auth/password', {
       method: 'POST',
@@ -294,7 +314,7 @@ export const api = {
   workspaces: () => request<WorkspaceItem[]>('/api/admin/workspaces'),
   createWorkspace: (name: string) =>
     request<WorkspaceItem>('/api/admin/workspaces', { method: 'POST', ...json({ name }) }),
-  updateWorkspace: (id: string, body: { name?: string; is_active?: boolean }) =>
+  updateWorkspace: (id: string, body: { name?: string; is_active?: boolean; is_demo?: boolean }) =>
     request<WorkspaceItem>(`/api/admin/workspaces/${id}`, { method: 'PATCH', ...json(body) }),
   deleteWorkspace: (id: string, confirmName: string) =>
     request<void>(
@@ -320,6 +340,7 @@ export const api = {
   messages: (id: string) => request<Message[]>(`/api/conversations/${id}/messages`),
 
   documents: () => request<DocumentItem[]>('/api/documents'),
+  demoDocuments: () => request<DemoStore[]>('/api/documents/demo'),
   stores: () => request<StoreItem[]>('/api/stores'),
   createStore: (displayName: string) =>
     request<StoreItem>('/api/stores', { method: 'POST', ...json({ display_name: displayName }) }),

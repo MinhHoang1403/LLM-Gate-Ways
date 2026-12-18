@@ -52,6 +52,25 @@ class Settings(BaseSettings):
     daily_messages_user: int = 30
     daily_messages_member: int = 300
 
+    # --- Khách dùng thử (chưa đăng nhập): mỗi khách một cửa hàng riêng, tự xóa khi bỏ lâu ---
+    allow_guests: bool = True
+    # Số câu mỗi khách trong 24 giờ, và trần chung của mọi khách cộng lại (bảo vệ hạn mức Gemini)
+    daily_messages_guest: int = 20
+    guest_daily_total: int = 500
+    # Mỗi khách: số kho, số tệp, dung lượng mỗi tệp
+    guest_max_stores: int = 2
+    guest_max_files: int = 5
+    guest_max_file_mb: int = 10
+    # Tổng dung lượng tệp của mọi khách. Gói miễn phí cho 1 GB kho mỗi dự án, Google tính khoảng
+    # gấp 3 tệp gốc (https://aistudio.google.com/docs/file-search, mục giới hạn)
+    guest_total_mb: int = 200
+    # Xóa khách (cùng kho trên Google, tài liệu, hội thoại) sau ngần này ngày không dùng
+    guest_retention_days: int = 3
+    # Số khách mới mỗi địa chỉ IP mỗi giờ, chống tạo hàng loạt
+    guests_per_ip_hour: int = 10
+    # Câu hỏi gợi ý trên màn hình trống của khách (theo kho mẫu), cách nhau bằng dấu |
+    guest_sample_questions: str = ""
+
     @property
     def cookie_name(self) -> str:
         # Tiền tố __Host- buộc cookie có Secure, không Domain, Path=/ (OWASP Session Management);

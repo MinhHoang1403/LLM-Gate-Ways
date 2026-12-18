@@ -1,6 +1,8 @@
 /**
  * Khối tài khoản ở cuối thanh bên (yêu cầu của chủ dự án).
- * - Khách: nút Đăng nhập (đen) và Đăng ký (viền), mở hộp thoại AuthDialog.
+ * - Chưa đăng nhập: nút Đăng nhập (đen) và Đăng ký (viền), mở hộp thoại AuthDialog.
+ * - Khách dùng thử: số câu đã hỏi, dữ liệu tự xóa sau mấy ngày, nút Đăng nhập (không có menu:
+ *   khách không đổi mật khẩu, không đăng xuất vì sẽ mất cửa hàng thử của mình).
  * - Đã đăng nhập: chữ cái đầu tên, tên, dòng phụ "cửa hàng · vai"; bấm mở menu:
  *   số câu đã hỏi trong 24 giờ (khi có giới hạn), Quản trị hệ thống (chỉ admin),
  *   Chọn workspace (chỉ admin chính), Đổi mật khẩu, Đăng xuất.
@@ -8,7 +10,7 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, ChevronsUpDown, KeyRound, LogOut, ShieldCheck } from 'lucide-react'
+import { Building2, ChevronsUpDown, KeyRound, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -43,6 +45,37 @@ function GuestButtons() {
       </Button>
       <Button variant="outline" className="h-9 bg-transparent" onClick={() => setAuthDialog('register')}>
         Đăng ký
+      </Button>
+    </div>
+  )
+}
+
+function GuestAccount({ me }: { me: Me }) {
+  return (
+    <div className="flex flex-col gap-2.5 border-t border-sidebar-border pt-3">
+      <div className="flex items-center gap-2.5 px-2">
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-full border border-sidebar-border text-sidebar-muted"
+        >
+          <UserRound className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">Khách dùng thử</span>
+          {me.daily_limit !== null && (
+            <span className="truncate text-xs text-sidebar-muted tabular-nums">
+              Đã hỏi {me.daily_used}/{me.daily_limit} câu trong 24 giờ
+            </span>
+          )}
+        </span>
+      </div>
+      {me.guest && (
+        <p className="px-2 text-xs leading-relaxed text-sidebar-muted">
+          Kho và tài liệu bạn nạp tự xóa sau {me.guest.retention_days} ngày không dùng.
+        </p>
+      )}
+      <Button variant="outline" className="h-9 bg-transparent" onClick={() => setAuthDialog('login')}>
+        Đăng nhập
       </Button>
     </div>
   )
@@ -88,6 +121,7 @@ export function AccountMenu({ me, onNavigate }: { me: Me; onNavigate?: () => voi
   const [changingPassword, setChangingPassword] = useState(false)
   const user = me.user
   if (!user) return <GuestButtons />
+  if (user.role === 'guest') return <GuestAccount me={me} />
 
   const place = me.workspace?.name ?? (me.workspace_suspended ? 'Cửa hàng tạm dừng' : null)
   const subtitle = [place, ROLE_LABEL[user.role]].filter(Boolean).join(' · ')

@@ -85,6 +85,16 @@ Sau đó đăng nhập ở cuối thanh bên, vào **Quản trị hệ thống**
 
 Đăng nhập sai 10 lần liền thì tài khoản bị khóa 15 phút.
 
+### Khách dùng thử
+
+Người chưa đăng nhập mở trang là **tự thành khách dùng thử** (không cần đăng ký), để người xem dự án thử ngay được cả hai chế độ:
+
+- Mỗi khách có một cửa hàng riêng: tạo kho, nạp tệp, hỏi; khách khác không thấy. Khách cũng hỏi được **kho mẫu** (chỉ đọc): admin chính bấm **Dùng làm kho mẫu cho khách** ở một cửa hàng trong mục Cửa hàng của trang Quản trị, các kho đang bật của cửa hàng đó được tìm cùng kho của khách.
+- Giới hạn mặc định: 20 câu mỗi khách mỗi 24 giờ, 500 câu cho mọi khách cộng lại; 2 kho, 5 tệp, 10 MB mỗi tệp; tổng tệp của mọi khách 200 MB (gói miễn phí của Google cho 1 GB lưu trữ File Search); 10 khách mới mỗi IP mỗi giờ. Đổi trong `.env` (`DAILY_MESSAGES_GUEST`, `GUEST_*`, xem `.env.example`); tắt hẳn bằng `ALLOW_GUESTS=false`.
+- Khách không dùng quá 3 ngày (`GUEST_RETENTION_DAYS`) thì api tự xóa (kiểm mỗi giờ): kho trên Google, cửa hàng, hội thoại, tài khoản.
+- Câu hỏi gợi ý trên màn hình trống của khách: `GUEST_SAMPLE_QUESTIONS` (cách nhau bằng `|`).
+- Khách không xuất hiện ở trang Quản trị, không vào được trang đó, không đổi mật khẩu, không đăng nhập lại bằng tên được. Khách bấm Đăng nhập vào tài khoản thật thì cửa hàng thử bị bỏ lại tới lúc tự xóa.
+
 ```powershell
 docker compose logs -f api core   # xem log
 docker compose down               # dừng (dữ liệu vẫn giữ trong volume db-data)

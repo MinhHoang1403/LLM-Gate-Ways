@@ -6,10 +6,12 @@
  * Tệp đang nạp thì tự làm mới bảng mỗi 3 giây cho tới khi xong.
  * Kho và tài liệu là của cửa hàng (workspace) đang làm việc; tên cửa hàng hiện ở tiêu đề.
  * Chưa có workspace (admin chính chưa chọn) thì hướng dẫn chọn ở menu tài khoản.
+ * Khách dùng thử: tiêu đề "Tài liệu của bạn", báo giới hạn (số kho, số tệp, dung lượng, tự xóa)
+ * và mục "Tài liệu mẫu" chỉ đọc (kho của cửa hàng mẫu mà khách hỏi được, api GET /api/documents/demo).
  */
 import { useRef, useState, type DragEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, CircleCheck, FileUp, Loader2, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, FileText, FileUp, Loader2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -35,14 +37,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { api, type DocumentItem, type DocumentStatus, type StoreItem } from '@/lib/api'
+import { api, type DocumentItem, type DocumentStatus, type GuestInfo, type StoreItem } from '@/lib/api'
 import { useMe } from '@/lib/auth'
 import { formatBytes, formatDateTime } from '@/lib/format'
 import { DOCUMENTS_KEY, STORES_KEY } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
 
-/** Giới hạn của khối api (api/app/routers/documents.py) */
-const MAX_BYTES = 100 * 1024 * 1024
+/** Giới hạn của khối api (api/app/routers/documents.py); khách dùng thử nhỏ hơn (Me.guest) */
+const MAX_MB = 100
 
 function StatusBadge({ status }: { status: DocumentStatus }) {
   const styles = {
@@ -65,7 +67,7 @@ function storeLabel(stores: StoreItem[], name: string | null): string {
   return stores.find((s) => s.name === name)?.display_name ?? name.replace('fileSearchStores/', '')
 }
 
-function UploadZone({ stores }: { stores: StoreItem[] }) {
+function UploadZone({ stores, maxMb }: { stores: StoreItem[]; maxMb: number }) {
   const queryClient = useQueryClient()
   const inputRef = useRef<HTMLInputElement>(null)
   const [topic, setTopic] = useState('')
@@ -87,7 +89,7 @@ function UploadZone({ stores }: { stores: StoreItem[] }) {
   const send = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
       if (file.size === 0) toast.error(`"${file.name}" là tệp rỗng.`)
-      else if (file.size > MAX_BYTES) toast.error(`"${file.name}" lớn hơn 100 MB.`)
+      else if (file.size > maxMb * 1024 * 1024) toast.error(`"${file.name}" lớn hơn ${maxMb} MB.`)
       else upload.mutate(file)
     }
   }
@@ -152,7 +154,7 @@ function UploadZone({ stores }: { stores: StoreItem[] }) {
         <FileUp className="size-6 text-primary" aria-hidden />
         <div className="flex flex-col gap-1">
           <p className="font-medium">Kéo thả tệp vào đây</p>
-          <p className="text-sm text-muted-foreground">PDF, Word, Excel, CSV, Markdown, TXT… tối đa 100 MB mỗi tệp</p>
+          <p className="text-sm text-muted-foreground">PDF, Word, Excel, CSV, Markdown, TXT… tối đa {maxMb} MB mỗi tệp</p>
         </div>
         <Button variant="outline" onClick={() => inputRef.current?.click()} disabled={upload.isPending}>
           {upload.isPending && <Loader2 className="animate-spin" aria-hidden />}
@@ -345,13 +347,62 @@ function NoWorkspace() {
   )
 }
 
-export function DocumentsPage() {
-  const workspace = useMe().data?.workspace
-  if (!workspace) return <NoWorkspace />
-  return <WorkspaceDocuments workspaceName={workspace.name} />
+/** Tài liệu mẫu khách hỏi được: chỉ xem danh sách, không sửa, không xóa. */
+function DemoSection() {
+  const demo = useQuery({ queryKey: [...DOCUMENTS_KEY, 'demo'], queryFn: api.demoDocuments })
+  if (demo.isPending) return <Skeleton className="h-28 w-full rounded-xl" aria-label="Đang tải tài liệu mẫu" />
+  if (demo.isError || demo.data.length === 0) return null
+  return (
+    <section aria-labelledby="demo-title" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="demo-title" className="flex items-center gap-2 text-base font-semibold">
+          Tài liệu mẫu
+          <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+            Chỉ đọc
+          </span>
+        </h2>
+        <p className="max-w-prose text-sm text-muted-foreground">
+          Bộ tài liệu của một cửa hàng giả lập, có sẵn để bạn hỏi thử ở chế độ Tài liệu cùng với tệp
+          của bạn.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {demo.data.map((store) => (
+          <div key={store.display_name} className="min-w-0 rounded-xl border border-border px-4 py-3">
+            <p className="font-medium">{store.display_name}</p>
+            <ul className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
+              {store.documents.map((doc) => (
+                <li key={doc.id} className="flex items-center gap-2">
+                  <FileText className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate" title={doc.display_name}>
+                    {doc.display_name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
 }
 
-function WorkspaceDocuments({ workspaceName }: { workspaceName: string }) {
+export function DocumentsPage() {
+  const me = useMe().data
+  if (!me?.workspace) return <NoWorkspace />
+  return <WorkspaceDocuments workspaceName={me.workspace.name} guest={me.guest} />
+}
+
+/** Lời giới thiệu cho khách: tệp của khách ở đâu, giới hạn bao nhiêu, bao giờ tự xóa. */
+function guestIntro(g: GuestInfo): string {
+  return (
+    `Tối đa ${g.max_stores} kho, ${g.max_files} tệp, mỗi tệp ${g.max_file_mb} MB. ` +
+    `Chỉ bạn thấy và hỏi được các tệp này; kho và tệp tự xóa sau ${g.retention_days} ngày ` +
+    'không dùng. Không nạp tài liệu thật hay thông tin cá nhân.'
+  )
+}
+
+function WorkspaceDocuments({ workspaceName, guest }: { workspaceName: string; guest: GuestInfo | null }) {
   const stores = useStores()
   const storeList = stores.data ?? []
   return (
@@ -359,22 +410,25 @@ function WorkspaceDocuments({ workspaceName }: { workspaceName: string }) {
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-10 px-4 py-10 sm:px-8">
         <header className="flex flex-col gap-2">
           <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight text-balance">
-            Tài liệu · {workspaceName}
+            {guest ? 'Tài liệu của bạn' : `Tài liệu · ${workspaceName}`}
           </h1>
           <p className="max-w-prose text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong các kho đang bật của
-            cửa hàng này, chỉ trả lời từ các tệp đã sẵn sàng và ghi rõ tên tệp làm nguồn. Cửa hàng
-            khác không thấy và không hỏi được các tệp này.
+            Tệp được lưu trên File Search của Google. Chế độ Tài liệu tìm trong các kho đang bật,
+            chỉ trả lời từ các tệp đã sẵn sàng và ghi rõ tên tệp làm nguồn.{' '}
+            {guest
+              ? guestIntro(guest)
+              : 'Cửa hàng khác không thấy và không hỏi được các tệp này.'}
           </p>
         </header>
         <StoresSection stores={stores} />
-        {storeList.length > 0 && <UploadZone stores={storeList} />}
+        {storeList.length > 0 && <UploadZone stores={storeList} maxMb={guest?.max_file_mb ?? MAX_MB} />}
         <section aria-labelledby="list-title" className="flex flex-col gap-3">
           <h2 id="list-title" className="text-base font-semibold">
             Đã nạp
           </h2>
           <DocumentsSection stores={storeList} />
         </section>
+        {guest && <DemoSection />}
       </div>
     </div>
   )

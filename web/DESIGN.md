@@ -108,3 +108,13 @@ Chọn theo ui-ux-pro-max (form: nhãn luôn hiện, lỗi ngay dưới ô, tậ
 - **Thao tác không hoàn tác** (xóa tài khoản, xóa cửa hàng, đưa ra khỏi cửa hàng, thu quyền admin): AlertDialog nêu rõ hậu quả. Xóa cửa hàng phải gõ đúng tên mới bật nút.
 - **Mật khẩu tạm** khi tạo tài khoản: ô chữ đơn cách sinh sẵn (4 từ + 4 số), nút tạo lại và sao chép.
 
+## Khách dùng thử (18/12/2026)
+
+Theo ui-ux-pro-max (trạng thái trống phải có lời hướng dẫn và việc làm được ngay; thông tin chỉ đọc nói bằng chữ, không chỉ bằng màu). Giữ nguyên màu, chữ, khoảng cách ở trên.
+
+- **Vào trang:** chưa đăng nhập thì hiện vòng xoay như lúc tải, tạo khách xong mới dựng giao diện (không chớp màn hình chào). Không tạo được khách thì màn hình chào cũ kèm một dòng `text-src-warn` nêu lý do.
+- **Khối tài khoản của khách:** vòng tròn viền (`border-sidebar-border`) với biểu tượng người thay chữ cái đầu, "Khách dùng thử", dòng phụ số câu đã hỏi, một câu nhỏ về việc tự xóa, nút Đăng nhập viền. Không có menu.
+- **Màn hình trống:** lời giới thiệu riêng cho khách; câu gợi ý lấy từ `sample_questions` của `/me`, cùng kiểu ô `bg-muted/70` như trước.
+- **Trang Tài liệu:** tiêu đề "Tài liệu của bạn"; đoạn giới thiệu nêu giới hạn và thời gian tự xóa; dòng gợi ý vùng tải lên dùng MB của khách. Mục **Tài liệu mẫu** cuối trang, nhãn chữ "Chỉ đọc" (`bg-muted`), lưới 2 cột thẻ viền `rounded-xl` (1 cột trên điện thoại), mỗi thẻ tên kho và danh sách tệp với biểu tượng tệp; thẻ có `min-w-0` để tên tệp dài bị cắt thay vì làm tràn ngang.
+- **Trang Quản trị, mục Cửa hàng:** nhãn "Kho mẫu cho khách" (`bg-muted`) cạnh tên; menu `…` có mục bật/tắt kho mẫu.
+
